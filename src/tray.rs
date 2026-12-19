@@ -8,19 +8,24 @@ use windows::Win32::UI::Shell::{
     NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, DestroyMenu, HICON, IMAGE_ICON, LR_DEFAULTCOLOR, LoadImageW,
-    MF_CHECKED, MF_SEPARATOR, MF_STRING, PostMessageW, SM_CXSMICON, SetForegroundWindow,
-    SetMenuDefaultItem, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_NULL,
+    AppendMenuW, CheckMenuRadioItem, CreatePopupMenu, DestroyIcon, DestroyMenu, HICON, IMAGE_ICON,
+    LR_DEFAULTCOLOR, LoadImageW, MF_BYCOMMAND, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING,
+    PostMessageW, SM_CXSMICON, SetForegroundWindow, SetMenuDefaultItem, TPM_RETURNCMD,
+    TPM_RIGHTBUTTON, TrackPopupMenu, WM_NULL,
 };
 use windows::core::{HSTRING, PCWSTR};
 
+use crate::accent::{self, Color};
+use crate::audio::devices::Device;
 use crate::lang::{t, tr};
 use crate::resource::IDI_APP;
 use crate::update::Version;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Action {
-    TogglePulse = 1,
+    /// Make the playback device at this position the Windows default.
+    Output(usize),
+    TogglePulse,
     ToggleWheel,
     PulseNow,
     Settings,
@@ -32,7 +37,12 @@ pub enum Action {
 pub struct Tray {
     hwnd: HWND,
     message: u32,
-    icon: HICON,
+    /// The program icon.
+    original: HICON,
+    size: i32,
+    accent: Option<Color>,
+    /// The program icon in the accent colour.
+    tinted: Option<HICON>,
     tip: String,
     /// Whether the icon is meant to be shown, even if adding it has not worked yet.
     visible: bool,
@@ -44,8 +54,8 @@ pub struct Tray {
 
 impl Tray {
     pub fn new(hwnd: HWND, instance: HINSTANCE, message: u32) -> Self {
+        let size = unsafe { GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()) };
         let icon = unsafe {
-            let size = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem());
             let name = PCWSTR(IDI_APP as usize as *const u16);
             LoadImageW(
                 Some(instance),
@@ -56,14 +66,36 @@ impl Tray {
                 LR_DEFAULTCOLOR,
             )
         };
-        Self {
+        let mut tray = Self {
             hwnd,
             message,
-            icon: icon.map(|h| HICON(h.0)).unwrap_or_default(),
+            original: icon.map(|h| HICON(h.0)).unwrap_or_default(),
+            size,
+            accent: None,
+            tinted: None,
             tip: String::new(),
             visible: false,
             temporary: false,
             offers_update: false,
+        };
+        tray.follow_accent();
+        tray
+    }
+
+    /// Draws the icon in the current accent colour of Windows.
+    pub fn follow_accent(&mut self) {
+        let accent = accent::color();
+        if accent == self.accent {
+            return;
+        }
+        self.accent = accent;
+        let tinted = accent.and_then(|color| accent::tint(self.original, self.size, color));
+        let old = std::mem::replace(&mut self.tinted, tinted);
+        if self.visible || self.temporary {
+            let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &self.data()) };
+        }
+        if let Some(old) = old {
+            let _ = unsafe { DestroyIcon(old) };
         }
     }
 
@@ -74,7 +106,7 @@ impl Tray {
             uID: 1,
             uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP,
             uCallbackMessage: self.message,
-            hIcon: self.icon,
+            hIcon: self.tinted.unwrap_or(self.original),
             ..Default::default()
         };
         copy_text(&mut data.szTip, &self.tip);
@@ -151,7 +183,12 @@ impl Tray {
 
 impl Drop for Tray {
     fn drop(&mut self) {
-        let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &self.data()) };
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_DELETE, &self.data());
+            if let Some(icon) = self.tinted {
+                let _ = DestroyIcon(icon);
+            }
+        }
     }
 }
 
@@ -161,6 +198,7 @@ pub fn show_menu(
     hwnd: HWND,
     x: i32,
     y: i32,
+    outputs: &[Device],
     pulse: bool,
     wheel: bool,
     update: Option<Version>,
@@ -182,9 +220,18 @@ pub fn show_menu(
             )
         },
     );
-    unsafe {
-        let menu = CreatePopupMenu().ok()?;
-        for (flags, action, text) in [
+    let mut items: Vec<(_, Option<Action>, String)> = Vec::new();
+    for (i, device) in outputs.iter().enumerate() {
+        // A single "&" would underline the next letter.
+        items.push((MF_STRING, Some(Output(i)), device.name.replace('&', "&&")));
+    }
+    if outputs.is_empty() {
+        let text = t("Kein Ausgabegerät", "No playback device");
+        items.push((MF_STRING | MF_GRAYED, None, text.into()));
+    }
+    items.push((MF_SEPARATOR, None, String::new()));
+    items.extend(
+        [
             (check(pulse), Some(TogglePulse), t("Puls aktiv", "Pulse on")),
             (
                 check(wheel),
@@ -198,15 +245,30 @@ pub fn show_menu(
             (MF_STRING, Some(Update), &update),
             (MF_SEPARATOR, None, ""),
             (MF_STRING, Some(Quit), t("Beenden", "Quit")),
-        ] {
-            let _ = AppendMenuW(
-                menu,
-                flags,
-                action.map_or(0, |a| a as usize),
-                &HSTRING::from(text),
-            );
+        ]
+        .map(|(flags, action, text)| (flags, action, text.to_string())),
+    );
+    // An entry's command ID is its position, counted from 1. 0 means that nothing was chosen.
+    let id = |action| {
+        items
+            .iter()
+            .position(|i| i.1 == Some(action))
+            .map(|i| i as u32 + 1)
+    };
+    unsafe {
+        let menu = CreatePopupMenu().ok()?;
+        for (i, (flags, _, text)) in items.iter().enumerate() {
+            let _ = AppendMenuW(menu, *flags, i + 1, &HSTRING::from(text));
         }
-        let _ = SetMenuDefaultItem(menu, Settings as u32, 0);
+        if let Some(current) = outputs.iter().position(|d| d.is_default)
+            && let (Some(first), Some(current)) = (id(Output(0)), id(Output(current)))
+        {
+            let last = outputs.len() as u32;
+            let _ = CheckMenuRadioItem(menu, first, last, current, MF_BYCOMMAND.0);
+        }
+        if let Some(settings) = id(Settings) {
+            let _ = SetMenuDefaultItem(menu, settings, 0);
+        }
         // Without these two calls, the menu would not close on a click elsewhere.
         let _ = SetForegroundWindow(hwnd);
         let choice = TrackPopupMenu(
@@ -220,17 +282,8 @@ pub fn show_menu(
         );
         let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(menu);
-        [
-            TogglePulse,
-            ToggleWheel,
-            PulseNow,
-            Settings,
-            OpenLog,
-            Update,
-            Quit,
-        ]
-        .into_iter()
-        .find(|&a| a as i32 == choice.0)
+        let chosen = usize::try_from(choice.0).ok()?.checked_sub(1)?;
+        items.get(chosen)?.1
     }
 }
 

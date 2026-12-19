@@ -24,5 +24,10 @@
     "enabled": true,
     "mode": "keys",
     "step_percent": 2
+  },
+  "hidden_display": {
+    "enabled": false,
+    "id": "",
+    "name": ""
   }
 }

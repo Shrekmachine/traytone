@@ -1,7 +1,7 @@
 // The settings dialog. dialog.rc includes this file once per language: T(german, english) picks the
 // text, IDD is the dialog's ID.
 
-IDD DIALOGEX 0, 0, 320, 378
+IDD DIALOGEX 0, 0, 320, 397
 STYLE DS_SHELLFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 EXSTYLE WS_EX_APPWINDOW
 CAPTION T("TrayTone – Einstellungen", "TrayTone – Settings")
@@ -69,11 +69,14 @@ BEGIN
     CONTROL         "", IDC_STEP_SPIN, UPDOWN_CLASS, SPIN_STYLE, 0, 0, 0, 0
     LTEXT           "%", IDC_STATIC, 288, 302, 18, 8
 
-    LTEXT           "", IDC_LOCATION, 7, 327, 306, 8, SS_NOPREFIX | SS_PATHELLIPSIS
-    CONTROL         T("Infos, Hilfe und Quellcode: <a>github.com/Shrekmachine/traytone</a>", "Information, help and source code: <a>github.com/Shrekmachine/traytone</a>"), IDC_LINK, WC_LINK, WS_TABSTOP, 7, 339, 306, 10
+    AUTOCHECKBOX    T("&Fenster zurückholen von Bildschirm:", "&Bring windows back from display:"), IDC_GUARD, 14, 329, 140, 10
+    COMBOBOX        IDC_DISPLAY, 158, 327, 155, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 
-    PUSHBUTTON      T("TrayTone installieren…", "Install TrayTone…"), IDC_INSTALL, 7, 357, 96, 14
-    DEFPUSHBUTTON   "OK", IDOK, 130, 357, 57, 14
-    PUSHBUTTON      T("Abbrechen", "Cancel"), IDCANCEL, 193, 357, 57, 14
-    PUSHBUTTON      T("Ü&bernehmen", "Appl&y"), IDC_APPLY, 256, 357, 57, 14
+    LTEXT           "", IDC_LOCATION, 7, 346, 306, 8, SS_NOPREFIX | SS_PATHELLIPSIS
+    CONTROL         T("Infos, Hilfe und Quellcode: <a>github.com/Shrekmachine/traytone</a>", "Information, help and source code: <a>github.com/Shrekmachine/traytone</a>"), IDC_LINK, WC_LINK, WS_TABSTOP, 7, 358, 306, 10
+
+    PUSHBUTTON      T("TrayTone installieren…", "Install TrayTone…"), IDC_INSTALL, 7, 376, 96, 14
+    DEFPUSHBUTTON   "OK", IDOK, 130, 376, 57, 14
+    PUSHBUTTON      T("Abbrechen", "Cancel"), IDCANCEL, 193, 376, 57, 14
+    PUSHBUTTON      T("Ü&bernehmen", "Appl&y"), IDC_APPLY, 256, 376, 57, 14
 END

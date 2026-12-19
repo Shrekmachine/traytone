@@ -100,6 +100,21 @@ impl Default for Wheel {
     }
 }
 
+/// A display nobody can see, such as a soundbar on HDMI. Windows on it are brought back.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HiddenDisplay {
+    pub enabled: bool,
+    pub id: String,
+    pub name: String,
+}
+
+impl HiddenDisplay {
+    pub fn is_chosen(&self) -> bool {
+        !self.id.is_empty() || !self.name.is_empty()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -112,6 +127,7 @@ pub struct Config {
     pub check_updates: bool,
     pub pulse: Pulse,
     pub wheel: Wheel,
+    pub hidden_display: HiddenDisplay,
 }
 
 impl Default for Config {
@@ -122,6 +138,7 @@ impl Default for Config {
             check_updates: true,
             pulse: Pulse::default(),
             wheel: Wheel::default(),
+            hidden_display: HiddenDisplay::default(),
         }
     }
 }

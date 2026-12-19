@@ -1,7 +1,9 @@
+mod accent;
 mod app;
 mod audio;
 mod autostart;
 mod config;
+mod displays;
 mod install;
 mod lang;
 mod log;

@@ -28,10 +28,12 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 use crate::audio::{self, Report, devices};
-use crate::config::{self, Config, NoiseColor, Pulse, Range, Signal, Wheel, WheelMode};
+use crate::config::{
+    self, Config, HiddenDisplay, NoiseColor, Pulse, Range, Signal, Wheel, WheelMode,
+};
 use crate::lang::{Language, Pair, pick, t, tr};
 use crate::resource::*;
-use crate::{app, install, lang, log, update};
+use crate::{app, displays, install, lang, log, update};
 
 const TBM_GETPOS: u32 = WM_USER;
 
@@ -156,7 +158,8 @@ pub struct UpdateState {
     pub ready: bool,
 }
 
-struct DeviceChoice {
+/// A playback device or a display.
+struct Choice {
     id: String,
     name: String,
 }
@@ -164,7 +167,8 @@ struct DeviceChoice {
 thread_local! {
     static DIALOG: Cell<Option<HWND>> = const { Cell::new(None) };
     /// What the device list shows, in the same order. The first entry means "none".
-    static DEVICES: RefCell<Vec<DeviceChoice>> = const { RefCell::new(Vec::new()) };
+    static DEVICES: RefCell<Vec<Choice>> = const { RefCell::new(Vec::new()) };
+    static DISPLAYS: RefCell<Vec<Choice>> = const { RefCell::new(Vec::new()) };
     /// Set while the code fills in controls, so that this does not count as a user edit.
     static FILLING: Cell<bool> = const { Cell::new(false) };
 }
@@ -288,6 +292,7 @@ unsafe extern "system" fn dialog_proc(
         WM_DESTROY => {
             DIALOG.set(None);
             DEVICES.take();
+            DISPLAYS.take();
         }
         _ => return 0,
     }
@@ -339,14 +344,14 @@ fn on_command(dialog: HWND, id: i32, notification: u32) {
                 complain(dialog, &e);
             }
         }
-        IDC_LANGUAGE | IDC_DEVICE | IDC_SIGNAL | IDC_WHEEL_MODE => {
+        IDC_LANGUAGE | IDC_DEVICE | IDC_SIGNAL | IDC_WHEEL_MODE | IDC_DISPLAY => {
             if notification == CBN_SELCHANGE {
                 update_enabled(dialog);
                 changed(dialog);
             }
         }
         IDC_AUTOSTART | IDC_TRAY_ICON | IDC_CHECK_UPDATES | IDC_PULSE_ENABLED | IDC_SKIP
-        | IDC_IDLE | IDC_WHEEL_ENABLED => {
+        | IDC_IDLE | IDC_WHEEL_ENABLED | IDC_GUARD => {
             update_enabled(dialog);
             changed(dialog);
         }
@@ -401,6 +406,7 @@ fn init(dialog: HWND, initial: &Initial) {
     set_checked(dialog, IDC_SKIP, *skip_when_playing);
     set_checked(dialog, IDC_IDLE, *pause_when_idle);
     set_checked(dialog, IDC_WHEEL_ENABLED, wheel.enabled);
+    set_checked(dialog, IDC_GUARD, initial.config.hidden_display.enabled);
     for (field, value) in [
         (&INTERVAL, interval_minutes),
         (&FREQUENCY, sine_hz),
@@ -472,6 +478,7 @@ fn init(dialog: HWND, initial: &Initial) {
     show_level(dialog);
 
     fill_devices(dialog, device_id, device_name);
+    fill_displays(dialog, &initial.config.hidden_display);
     update_enabled(dialog);
     enable(dialog, IDC_APPLY, false);
     FILLING.set(false);
@@ -487,17 +494,57 @@ fn fill_devices(dialog: HWND, id: &str, name: &str) {
         );
         Vec::new()
     });
-    let mut labels = vec![t("(kein Gerät gewählt)", "(no device chosen)").to_string()];
-    let mut choices = vec![DeviceChoice {
+    let found = found.into_iter().map(|d| {
+        let label = d.name.clone();
+        (
+            label,
+            Choice {
+                id: d.id,
+                name: d.name,
+            },
+        )
+    });
+    let none = t("(kein Gerät gewählt)", "(no device chosen)");
+    DEVICES.set(fill_choices(dialog, IDC_DEVICE, none, found, id, name));
+}
+
+/// Lists all displays but the main one, because that is where the windows are moved to.
+fn fill_displays(dialog: HWND, cfg: &HiddenDisplay) {
+    let found = displays::list()
+        .into_iter()
+        .filter(|d| !d.primary)
+        .map(|d| {
+            let label = format!("{} ({} × {})", d.name, d.width, d.height);
+            (
+                label,
+                Choice {
+                    id: d.id,
+                    name: d.name,
+                },
+            )
+        });
+    let none = t("(keiner gewählt)", "(none chosen)");
+    let choices = fill_choices(dialog, IDC_DISPLAY, none, found, &cfg.id, &cfg.name);
+    DISPLAYS.set(choices);
+}
+
+/// Fills a list with `none` and the given labels and returns the entries in the same order.
+fn fill_choices(
+    dialog: HWND,
+    list: i32,
+    none: &str,
+    found: impl Iterator<Item = (String, Choice)>,
+    id: &str,
+    name: &str,
+) -> Vec<Choice> {
+    let mut labels = vec![none.to_string()];
+    let mut choices = vec![Choice {
         id: String::new(),
         name: String::new(),
     }];
-    for d in found {
-        labels.push(d.name.clone());
-        choices.push(DeviceChoice {
-            id: d.id,
-            name: d.name,
-        });
+    for (label, choice) in found {
+        labels.push(label);
+        choices.push(choice);
     }
     let mut selected = 0;
     if !id.is_empty() || !name.is_empty() {
@@ -510,7 +557,7 @@ fn fill_devices(dialog: HWND, id: &str, name: &str) {
             None => {
                 let label = if name.is_empty() { id } else { name };
                 labels.push(tr!("{label} (nicht verbunden)", "{label} (not connected)"));
-                choices.push(DeviceChoice {
+                choices.push(Choice {
                     id: id.into(),
                     name: name.into(),
                 });
@@ -518,21 +565,19 @@ fn fill_devices(dialog: HWND, id: &str, name: &str) {
             }
         };
     }
-    fill_combo(
-        dialog,
-        IDC_DEVICE,
-        labels.iter().map(String::as_str),
-        selected,
-    );
-    DEVICES.set(choices);
+    fill_combo(dialog, list, labels.iter().map(String::as_str), selected);
+    choices
 }
 
 fn selected_device(dialog: HWND) -> (String, String) {
-    DEVICES.with_borrow(|all| {
-        all.get(selection(dialog, IDC_DEVICE))
-            .map(|d| (d.id.clone(), d.name.clone()))
-            .unwrap_or_default()
-    })
+    DEVICES.with_borrow(|all| chosen(dialog, IDC_DEVICE, all))
+}
+
+fn chosen(dialog: HWND, list: i32, choices: &[Choice]) -> (String, String) {
+    choices
+        .get(selection(dialog, list))
+        .map(|c| (c.id.clone(), c.name.clone()))
+        .unwrap_or_default()
 }
 
 /// Greys out everything that has no effect with the current choices.
@@ -555,6 +600,7 @@ fn update_enabled(dialog: HWND) {
         &[IDC_IDLE_MINUTES, IDC_IDLE_SPIN],
         checked(dialog, IDC_IDLE),
     );
+    on(&[IDC_DISPLAY], checked(dialog, IDC_GUARD));
     let direct = selection(dialog, IDC_WHEEL_MODE) == 1;
     on(&[IDC_STEP_LABEL, IDC_STEP, IDC_STEP_SPIN], direct);
 }
@@ -588,6 +634,7 @@ fn read(dialog: HWND) -> Result<Config, (i32, String)> {
     };
     let (_, signal, color) = SIGNALS[selection(dialog, IDC_SIGNAL).min(SIGNALS.len() - 1)];
     let (device_id, device_name) = selected_device(dialog);
+    let (id, name) = DISPLAYS.with_borrow(|all| chosen(dialog, IDC_DISPLAY, all));
     let config = Config {
         language: LANGUAGES[selection(dialog, IDC_LANGUAGE).min(LANGUAGES.len() - 1)].1,
         tray_icon: checked(dialog, IDC_TRAY_ICON),
@@ -615,7 +662,22 @@ fn read(dialog: HWND) -> Result<Config, (i32, String)> {
             mode: WHEEL_MODES[selection(dialog, IDC_WHEEL_MODE).min(WHEEL_MODES.len() - 1)].1,
             step_percent: number(&STEP)?,
         },
+        hidden_display: HiddenDisplay {
+            enabled: checked(dialog, IDC_GUARD),
+            id,
+            name,
+        },
     };
+    if config.hidden_display.enabled && !config.hidden_display.is_chosen() {
+        return Err((
+            IDC_DISPLAY,
+            t(
+                "Fenster zurückholen: Bitte einen Bildschirm wählen.",
+                "Bring windows back: Please choose a display.",
+            )
+            .into(),
+        ));
+    }
     if signal == Signal::Wav && !Path::new(&config.pulse.wav_path).is_file() {
         return Err((
             IDC_WAV,

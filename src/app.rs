@@ -31,13 +31,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
     KillTimer, MB_ICONQUESTION, MB_ICONWARNING, MB_SETFOREGROUND, MB_YESNO, MSG, MessageBoxW,
     PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, PostMessageW, PostQuitMessage, RegisterClassExW,
     RegisterWindowMessageW, SW_SHOWNORMAL, SetTimer, TranslateMessage, WINDOW_EX_STYLE, WM_APP,
-    WM_CONTEXTMENU, WM_DESTROY, WM_LBUTTONDBLCLK, WM_POWERBROADCAST, WM_TIMER, WNDCLASSEXW,
-    WS_OVERLAPPED,
+    WM_CONTEXTMENU, WM_DESTROY, WM_DISPLAYCHANGE, WM_DWMCOLORIZATIONCOLORCHANGED, WM_LBUTTONDBLCLK,
+    WM_POWERBROADCAST, WM_SETTINGCHANGE, WM_TIMER, WNDCLASSEXW, WS_OVERLAPPED,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
-use crate::audio::{self, Com, devices::Notifications};
+use crate::audio::devices::{self, Device, Notifications};
+use crate::audio::{self, Com};
 use crate::config::{self, Config, Pulse};
+use crate::displays::Guard;
 use crate::lang::{t, tr};
 use crate::tray::{self, Action, Tray};
 use crate::update::{self, Version};
@@ -54,11 +56,18 @@ const MSG_SHOW_SETTINGS: u32 = WM_APP + 5;
 const MSG_RESUMED: u32 = WM_APP + 6;
 const MSG_TASKBAR_CREATED: u32 = WM_APP + 7;
 const MSG_UPDATE: u32 = WM_APP + 8;
+const MSG_DISPLAYS: u32 = WM_APP + 9;
+const MSG_COLORS: u32 = WM_APP + 10;
 
 const TIMER_PULSE: usize = 1;
 const TIMER_DEVICES: usize = 2;
 const TIMER_TRAY: usize = 3;
 const TIMER_UPDATE: usize = 4;
+/// Started by the window events.
+const TIMER_WINDOWS: usize = 5;
+const TIMER_WINDOWS_LATE: usize = 6;
+const TIMER_DISPLAYS: usize = 7;
+const TIMER_COLORS: usize = 8;
 
 const FIRST_PULSE: Duration = Duration::from_secs(2);
 const SOON: Duration = Duration::from_millis(500);
@@ -68,6 +77,10 @@ const AFTER_RESUME: Duration = Duration::from_secs(3);
 const IDLE_POLL: Duration = Duration::from_secs(10);
 /// Plugging in one device causes a burst of notifications.
 const DEVICES_SETTLE: Duration = Duration::from_millis(1500);
+/// Windows itself moves windows back first after a display returned.
+const DISPLAYS_SETTLE: Duration = Duration::from_secs(2);
+/// Some programs restore their old position only after a while.
+const SECOND_LOOK: Duration = Duration::from_millis(1500);
 const RETRY_FIRST: Duration = Duration::from_secs(5);
 const RETRY_MAX: Duration = Duration::from_secs(5 * 60);
 /// Leaves sign-in alone and gives the network time to come up.
@@ -127,6 +140,7 @@ struct App {
     hook: Option<Hook>,
     notches: Notches,
     volume: Volume,
+    guard: Option<Guard>,
     _notifications: Option<Notifications>,
     /// A timer or menu pulse is playing right now.
     pulsing: bool,
@@ -240,6 +254,7 @@ fn run_resident(config: Option<&Path>) -> Result<(), String> {
         hook: None,
         notches: Notches::default(),
         volume: Volume::default(),
+        guard: None,
         _notifications: notifications,
         pulsing: false,
         due_again: false,
@@ -255,6 +270,7 @@ fn run_resident(config: Option<&Path>) -> Result<(), String> {
         update_error: String::new(),
     };
     app.update_hook();
+    app.update_guard();
     app.update_tip();
     app.update_tray_icon();
     if update::was_updated() {
@@ -380,6 +396,13 @@ unsafe extern "system" fn window_proc(
         MSG_RESUMED => {
             with(App::on_resumed);
         }
+        MSG_COLORS => {
+            // One change causes several messages.
+            with(|app| app.set_timer(TIMER_COLORS, SOON));
+        }
+        MSG_DISPLAYS => {
+            with(App::on_displays_changed);
+        }
         MSG_TASKBAR_CREATED => {
             with(App::update_tray_icon);
         }
@@ -391,6 +414,10 @@ unsafe extern "system" fn window_proc(
                 TIMER_DEVICES => app.check_device(),
                 TIMER_TRAY => app.update_tray_icon(),
                 TIMER_UPDATE => app.on_update_timer(),
+                TIMER_WINDOWS => app.on_windows_changed(),
+                TIMER_WINDOWS_LATE => app.sweep(),
+                TIMER_DISPLAYS => app.on_displays_settled(),
+                TIMER_COLORS => app.tray.follow_accent(),
                 _ => {}
             });
         }
@@ -403,6 +430,8 @@ unsafe extern "system" fn window_proc(
             }
             return LRESULT(1);
         }
+        WM_DISPLAYCHANGE => post(MSG_DISPLAYS),
+        WM_DWMCOLORIZATIONCOLORCHANGED | WM_SETTINGCHANGE => post(MSG_COLORS),
         WM_DESTROY => unsafe { PostQuitMessage(0) },
         _ if message == taskbar_created_message() => post(MSG_TASKBAR_CREATED),
         _ => return unsafe { DefWindowProcW(hwnd, message, wparam, lparam) },
@@ -440,16 +469,28 @@ fn on_tray(hwnd: HWND, wparam: WPARAM, lparam: LPARAM) {
             }) else {
                 return;
             };
-            if let Some(action) = tray::show_menu(hwnd, x, y, pulse, wheel, update) {
-                on_menu(hwnd, action);
+            let outputs = devices::list().unwrap_or_else(|e| {
+                log::warn(audio::describe_error(
+                    t("Geräte auflisten", "List devices"),
+                    &e,
+                ));
+                Vec::new()
+            });
+            if let Some(action) = tray::show_menu(hwnd, x, y, &outputs, pulse, wheel, update) {
+                on_menu(hwnd, action, &outputs);
             }
         }
         _ => {}
     }
 }
 
-fn on_menu(hwnd: HWND, action: Action) {
+fn on_menu(hwnd: HWND, action: Action, outputs: &[Device]) {
     match action {
+        Action::Output(i) => {
+            if let Some(device) = outputs.get(i).filter(|d| !d.is_default) {
+                choose_output(device);
+            }
+        }
         Action::TogglePulse => toggle(|c| c.pulse.enabled = !c.pulse.enabled),
         Action::ToggleWheel => toggle(|c| c.wheel.enabled = !c.wheel.enabled),
         Action::PulseNow => {
@@ -468,6 +509,18 @@ fn on_menu(hwnd: HWND, action: Action) {
         Action::Update => update_or_check(),
         Action::Quit => {
             let _ = unsafe { DestroyWindow(hwnd) };
+        }
+    }
+}
+
+fn choose_output(device: &Device) {
+    match devices::set_default(&device.id) {
+        Ok(()) => log::info(tr!("Ausgabegerät: {}", "Playback device: {}", device.name)),
+        Err(e) => {
+            let text =
+                audio::describe_error(t("Ausgabegerät wechseln", "Change the playback device"), &e);
+            log::warn(&text);
+            with(|app| app.tray.warn(&text));
         }
     }
 }
@@ -690,6 +743,14 @@ impl App {
                 on_off(self.config.wheel.enabled)
             ));
         }
+        if old.hidden_display != self.config.hidden_display {
+            self.update_guard();
+            log::info(tr!(
+                "Fenster zurückholen {}",
+                "Bring windows back {}",
+                on_off(self.config.hidden_display.enabled)
+            ));
+        }
         self.update_tip();
         Ok(())
     }
@@ -727,6 +788,43 @@ impl App {
                 )),
             }
         }
+    }
+
+    fn update_guard(&mut self) {
+        // Remove the old hooks first.
+        self.guard = None;
+        let cfg = &self.config.hidden_display;
+        if cfg.enabled && cfg.is_chosen() {
+            self.guard = Some(Guard::new(self.hwnd, TIMER_WINDOWS, cfg));
+            self.set_timer(TIMER_WINDOWS, SOON);
+        }
+    }
+
+    fn sweep(&mut self) {
+        if let Some(guard) = &mut self.guard {
+            guard.sweep();
+        }
+    }
+
+    fn on_windows_changed(&mut self) {
+        self.sweep();
+        if self.guard.is_some() {
+            self.set_timer(TIMER_WINDOWS_LATE, SECOND_LOOK);
+        }
+    }
+
+    fn on_displays_changed(&mut self) {
+        if let Some(guard) = &mut self.guard {
+            guard.pause();
+            self.set_timer(TIMER_DISPLAYS, DISPLAYS_SETTLE);
+        }
+    }
+
+    fn on_displays_settled(&mut self) {
+        if let Some(guard) = &mut self.guard {
+            guard.find_display(&self.config.hidden_display);
+        }
+        self.on_windows_changed();
     }
 
     fn update_tip(&mut self) {

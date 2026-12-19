@@ -1,9 +1,10 @@
 # TrayTone
 
-A small tray program for Windows 11 with two features that can be switched on and off separately:
+A small tray program for Windows 11 with three features that can be switched on and off separately:
 
 - **Pulse:** keeps a soundbar awake, even if headphones are the default device.
 - **Mouse wheel:** changes the volume while the pointer is over a taskbar.
+- **Hidden display:** brings windows back from the display that a soundbar on HDMI adds to Windows.
 
 A single EXE of about 0.5 MB, without a service and without admin rights. You can install it, but you do
 not have to.
@@ -43,6 +44,20 @@ separate islands, the wheel also works between them. Full-screen programs are ex
 | Volume keys (`keys`) | Shows the Windows volume display, changes by 2 % per step |
 | Direct (`direct`) | Step size of your choice, no display |
 
+### Hidden display
+
+Windows treats a soundbar or receiver on HDMI as a monitor. Windows that open there cannot be seen. If you
+choose this display in the settings under **Bring windows back from display**, TrayTone moves every window
+that ends up on it to the middle of the main display. This is off by default.
+
+- TrayTone looks when a window appears, comes to the front or was moved, and after a display was connected or
+  disconnected. Minimized windows follow as soon as you restore them.
+- Menus, overlays and the taskbar of the hidden display stay where they are.
+- TrayTone does not change any display settings. The sound is not affected.
+
+It also helps to place the hidden display diagonally in the Windows display settings, so that it only touches
+a corner of the main display. The mouse pointer then hardly ever gets there.
+
 ## Download and installation
 
 1. Download the latest `traytone.exe` from [Releases](https://github.com/Shrekmachine/traytone/releases)
@@ -79,8 +94,13 @@ or installed until you agree. TrayTone then restarts and keeps your settings.
 
 ## Usage
 
-Right-click the tray icon to open the menu, double-click it to open the settings. If TrayTone is already
+Right-click the tray icon to open the menu, double-click it to open the settings. The icon has the accent
+colour of Windows and follows when you change it. If TrayTone is already
 running, starting the EXE again also opens the settings.
+
+The menu lists all playback devices. Choose one to make it the Windows default device. The device of the pulse
+and the Windows default for calls stay as they are. Windows has no official interface for this, so a future
+Windows version could break it.
 
 You can hide the icon in the settings. To get back to the settings, start the EXE again.
 
@@ -149,12 +169,22 @@ is not valid JSON, the defaults apply. The broken file is kept as `config.json.i
 | `mode` | `"keys"` | `keys` or `direct` |
 | `step_percent` | `2` | Step size in percent for `direct`, 1 to 25 |
 
+### `hidden_display`
+
+| Entry | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Bring windows back from the hidden display |
+| `id` | `""` | ID of the display, set by the settings dialog |
+| `name` | `""` | Name of the display, used if the ID no longer matches |
+
 ## Troubleshooting
 
 - **What happened?** The log `%APPDATA%\TrayTone\traytone.log` lists every pulse and every error. It is
   limited to two files of 512 KB each.
 - **The soundbar still turns off:** Increase the level or duration and shorten the interval. The level
   applies on top of the Windows volume of the device. If the device is muted, no signal arrives.
+- **A window stays on the hidden display:** TrayTone cannot move windows of programs with admin rights. Click
+  the program in the taskbar and press Win + Shift + Left arrow.
 - **The mouse wheel does not respond:** While a program with admin rights is in the foreground, Windows does
   not pass input on to TrayTone.
 - **A console window flashes at startup:** This only happens before Windows 11 24H2.
@@ -172,8 +202,8 @@ cargo build --release
 cargo test
 ```
 
-Two more tests need a real desktop. One checks the visible taskbars, the other plays a pulse and checks that
-it only arrives at the given device:
+Three more tests need a real desktop. One checks the visible taskbars, one plays a pulse and checks that it
+only arrives at the given device, and one switches the Windows default device for a moment and back:
 
 ```powershell
 $env:TRAYTONE_TEST_DEVICE = "<ID or name>"; cargo test -- --ignored --nocapture

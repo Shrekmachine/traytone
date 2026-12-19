@@ -6,14 +6,16 @@ use windows::Win32::Foundation::{HWND, LPARAM, PROPERTYKEY, WPARAM};
 use windows::Win32::Media::Audio::{
     DEVICE_STATE, DEVICE_STATE_ACTIVE, EDataFlow, ERole, IMMDevice, IMMDeviceEnumerator,
     IMMNotificationClient, IMMNotificationClient_Impl, MMDeviceEnumerator,
-    PKEY_AudioEngine_DeviceFormat, WAVEFORMATEX, eConsole, eRender,
+    PKEY_AudioEngine_DeviceFormat, WAVEFORMATEX, eConsole, eMultimedia, eRender,
 };
 use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PropVariantToStringAlloc};
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, STGM_READ};
 use windows::Win32::System::Variant::VT_BLOB;
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
-use windows::core::{PCWSTR, PWSTR, Result, implement};
+use windows::core::{
+    GUID, HRESULT, HSTRING, IUnknown, PCWSTR, PWSTR, Result, implement, interface,
+};
 
 pub struct Device {
     pub id: String,
@@ -30,6 +32,40 @@ fn enumerator() -> Result<IMMDeviceEnumerator> {
 /// The Windows default playback device. Only used for the volume wheel, never for pulses.
 pub fn default_device() -> Result<IMMDevice> {
     unsafe { enumerator()?.GetDefaultAudioEndpoint(eRender, eConsole) }
+}
+
+/// Windows offers no documented way to change the default device. This interface of the sound
+/// settings has been the same since Windows 7, and other tools for this purpose use it as well.
+/// Only the position of the methods counts; the unused ones are not declared completely.
+#[interface("f8679f50-850a-41cf-9c72-430f290290c8")]
+unsafe trait IPolicyConfig: IUnknown {
+    fn unused_1(&self) -> HRESULT;
+    fn unused_2(&self) -> HRESULT;
+    fn unused_3(&self) -> HRESULT;
+    fn unused_4(&self) -> HRESULT;
+    fn unused_5(&self) -> HRESULT;
+    fn unused_6(&self) -> HRESULT;
+    fn unused_7(&self) -> HRESULT;
+    fn unused_8(&self) -> HRESULT;
+    fn unused_9(&self) -> HRESULT;
+    fn unused_10(&self) -> HRESULT;
+    fn set_default_endpoint(&self, id: PCWSTR, role: ERole) -> HRESULT;
+}
+
+const POLICY_CONFIG: GUID = GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
+
+/// Makes a device the Windows default. The separate default for calls stays as it is.
+pub fn set_default(id: &str) -> Result<()> {
+    let id = HSTRING::from(id);
+    unsafe {
+        let policy: IPolicyConfig = CoCreateInstance(&POLICY_CONFIG, None, CLSCTX_ALL)?;
+        for role in [eConsole, eMultimedia] {
+            policy
+                .set_default_endpoint(PCWSTR(id.as_ptr()), role)
+                .ok()?;
+        }
+    }
+    Ok(())
 }
 
 /// All active playback devices.
@@ -228,6 +264,27 @@ mod tests {
         assert_eq!(found, Some((1, true)));
         let found = find(DEVICES.into_iter(), "", "headphones (2- usb audio)");
         assert_eq!(found, Some((0, true)));
+    }
+
+    /// Switches the Windows default device for a moment and then back.
+    #[test]
+    #[ignore = "needs two playback devices"]
+    fn default_device_can_be_changed() {
+        use windows::Win32::System::Com::COINIT_MULTITHREADED;
+        let _com = crate::audio::Com::init(COINIT_MULTITHREADED);
+        let default = || list().unwrap().into_iter().find(|d| d.is_default).unwrap();
+        let before = default();
+        let other = list().unwrap().into_iter().find(|d| !d.is_default).unwrap();
+        // Changes nothing, but already needs the undocumented interface.
+        set_default(&before.id).unwrap();
+        assert_eq!(default().id, before.id);
+        let playing = crate::audio::meter::is_playing(&before.handle).unwrap();
+        assert!(!playing, "would interrupt the sound on {}", before.name);
+        println!("{} -> {} and back", before.name, other.name);
+        let switched = set_default(&other.id).map(|()| default().id);
+        set_default(&before.id).unwrap();
+        assert_eq!(switched.unwrap(), other.id);
+        assert_eq!(default().id, before.id);
     }
 
     #[test]

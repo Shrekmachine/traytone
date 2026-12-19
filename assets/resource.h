@@ -47,3 +47,5 @@
 #define IDC_LOCATION         1042
 #define IDC_LINK             1043
 #define IDC_LANGUAGE         1044
+#define IDC_GUARD            1045
+#define IDC_DISPLAY          1046

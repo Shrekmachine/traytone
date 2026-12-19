@@ -4,6 +4,9 @@
 
 ### Added
 
+- Version 0.3.0: Brings windows back to the main display if they end up on a display nobody can see, such as a
+  soundbar on HDMI. You switch this on and choose the display in the settings.
+- Version 0.3.0: The menu of the tray icon lists the playback devices and changes the Windows default device.
 - Version 0.2.0: The user interface is available in English and German. It follows the Windows language, or you
   choose a fixed language in the settings.
 - Version 0.1.2: Link to information, help and source code on GitHub in the settings.
@@ -26,6 +29,7 @@
 
 ### Changed
 
+- Version 0.3.0: The tray icon has the accent colour of Windows.
 - Version 0.2.0: New license, MIT with the Commons Clause. TrayTone may still be used, changed and shared free
   of charge, but selling it needs the author's agreement.
 - Versions 0.1.1 and 0.1.2 are no longer offered for download.
