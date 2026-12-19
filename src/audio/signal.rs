@@ -1,5 +1,6 @@
 //! Builds the audio clip for a pulse: noise, sine or WAV, normalised to a peak level and faded.
 
+use crate::lang::{t, tr};
 use std::f32::consts::{PI, TAU};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -104,7 +105,7 @@ fn seed() -> u64 {
 fn normalize(samples: &mut [f32], peak: f32) -> Result<(), String> {
     let max = samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));
     if max <= 0.0 || !max.is_finite() {
-        return Err("Signal enthält keinen Ton".into());
+        return Err(t("Signal enthält keinen Ton", "The signal contains no sound").into());
     }
     let gain = peak / max;
     samples.iter_mut().for_each(|s| *s *= gain);
@@ -133,13 +134,18 @@ fn fade(samples: &mut [f32], channels: usize, mut fade_in: usize, mut fade_out: 
 
 fn load_wav(path: &str) -> Result<Clip, String> {
     if path.is_empty() {
-        return Err("Keine WAV-Datei gewählt".into());
+        return Err(t("Keine WAV-Datei gewählt", "No WAV file chosen").into());
     }
-    let fail = |e: std::io::Error| format!("WAV-Datei nicht lesbar: {e}");
+    let fail = |e: std::io::Error| tr!("WAV-Datei nicht lesbar: {e}", "Cannot read WAV file: {e}");
     if std::fs::metadata(path).map_err(fail)?.len() > MAX_WAV_BYTES {
-        return Err("WAV-Datei ist zu groß (maximal 32 MB)".into());
+        return Err(t(
+            "WAV-Datei ist zu groß (maximal 32 MB)",
+            "The WAV file is too large (at most 32 MB)",
+        )
+        .into());
     }
-    parse_wav(&std::fs::read(path).map_err(fail)?).map_err(|e| format!("WAV-Datei: {e}"))
+    parse_wav(&std::fs::read(path).map_err(fail)?)
+        .map_err(|e| tr!("WAV-Datei: {e}", "WAV file: {e}"))
 }
 
 fn parse_wav(data: &[u8]) -> Result<Clip, &'static str> {
@@ -151,13 +157,13 @@ fn parse_wav(data: &[u8]) -> Result<Clip, &'static str> {
     let u32_at = |d: &[u8], i: usize| u32::from_le_bytes([d[i], d[i + 1], d[i + 2], d[i + 3]]);
 
     if data.len() < 12 || &data[..4] != b"RIFF" || &data[8..12] != b"WAVE" {
-        return Err("kein RIFF/WAVE-Format");
+        return Err(t("kein RIFF/WAVE-Format", "not in RIFF/WAVE format"));
     }
     let mut rest = &data[12..];
     let mut format = None;
     let pcm = loop {
         if rest.len() < 8 {
-            return Err("keine Audiodaten gefunden");
+            return Err(t("keine Audiodaten gefunden", "no audio data found"));
         }
         let size = u32_at(rest, 4) as usize;
         let body = &rest[8..];
@@ -177,9 +183,13 @@ fn parse_wav(data: &[u8]) -> Result<Clip, &'static str> {
         // Chunks are padded to an even length.
         rest = &body[(chunk.len() + (chunk.len() & 1)).min(body.len())..];
     };
-    let (tag, channels, rate, bits) = format.ok_or("Formatangabe fehlt")?;
+    let (tag, channels, rate, bits) =
+        format.ok_or(t("Formatangabe fehlt", "the format is missing"))?;
     if channels == 0 || !(8_000..=384_000).contains(&rate) {
-        return Err("ungültige Kanalzahl oder Abtastrate");
+        return Err(t(
+            "ungültige Kanalzahl oder Abtastrate",
+            "invalid number of channels or sample rate",
+        ));
     }
     let decode: fn(&[u8]) -> f32 = match (tag, bits) {
         (PCM, 8) => |b| (f32::from(b[0]) - 128.0) / 128.0,
@@ -190,7 +200,12 @@ fn parse_wav(data: &[u8]) -> Result<Clip, &'static str> {
             let s = f32::from_le_bytes([b[0], b[1], b[2], b[3]]);
             if s.is_finite() { s } else { 0.0 }
         },
-        _ => return Err("nur PCM mit 8/16/24/32 Bit oder Float mit 32 Bit"),
+        _ => {
+            return Err(t(
+                "nur PCM mit 8/16/24/32 Bit oder Float mit 32 Bit",
+                "only PCM with 8/16/24/32 bit or float with 32 bit",
+            ));
+        }
     };
     // Surround files are reduced to their front left/right channels.
     let keep = usize::from(channels.min(2));

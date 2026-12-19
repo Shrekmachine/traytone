@@ -5,6 +5,7 @@ mod meter;
 mod render;
 mod signal;
 
+use crate::lang::{t, tr};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT, CoInitializeEx, CoUninitialize};
 
@@ -42,7 +43,7 @@ pub struct Report {
 /// `force` plays even if the device is already in use.
 pub fn pulse(cfg: &Pulse, force: bool) -> Result<Report, String> {
     if !cfg.has_device() {
-        return Err("Kein Gerät gewählt".into());
+        return Err(t("Kein Gerät gewählt", "No device chosen").into());
     }
     let (device, found_by_name) = find_configured(cfg)?.ok_or_else(|| {
         let name = if cfg.device_name.is_empty() {
@@ -50,7 +51,7 @@ pub fn pulse(cfg: &Pulse, force: bool) -> Result<Report, String> {
         } else {
             &cfg.device_name
         };
-        format!("Gerät nicht gefunden: {name}")
+        tr!("Gerät nicht gefunden: {name}", "Device not found: {name}")
     })?;
     let mut report = Report {
         device: device.name,
@@ -60,7 +61,8 @@ pub fn pulse(cfg: &Pulse, force: bool) -> Result<Report, String> {
     };
     if !force
         && cfg.skip_when_playing
-        && meter::is_playing(&device.handle).map_err(|e| describe_error("Pegel lesen", &e))?
+        && meter::is_playing(&device.handle)
+            .map_err(|e| describe_error(t("Pegel lesen", "Read level"), &e))?
     {
         report.skipped = true;
         return Ok(report);
@@ -79,7 +81,8 @@ pub fn pulse(cfg: &Pulse, force: bool) -> Result<Report, String> {
 
 /// The configured device if it is currently active, and whether it was found by name only.
 pub fn find_configured(cfg: &Pulse) -> Result<Option<(Device, bool)>, String> {
-    let mut all = devices::list().map_err(|e| describe_error("Geräte auflisten", &e))?;
+    let mut all =
+        devices::list().map_err(|e| describe_error(t("Geräte auflisten", "List devices"), &e))?;
     let pairs = all.iter().map(|d| (d.id.as_str(), d.name.as_str()));
     Ok(devices::find(pairs, &cfg.device_id, &cfg.device_name)
         .map(|(i, by_name)| (all.swap_remove(i), by_name)))
@@ -88,9 +91,21 @@ pub fn find_configured(cfg: &Pulse) -> Result<Option<(Device, bool)>, String> {
 pub fn describe_error(context: &str, e: &windows::core::Error) -> String {
     let code = e.code().0 as u32;
     let text = match code {
-        0x8889_0004 => "Gerät wurde getrennt oder umkonfiguriert".into(),
-        0x8889_000A => "Gerät ist von einem anderen Programm exklusiv belegt".into(),
-        0x8889_0010 => "Windows-Audiodienst läuft nicht".into(),
+        0x8889_0004 => t(
+            "Gerät wurde getrennt oder umkonfiguriert",
+            "The device was disconnected or reconfigured",
+        )
+        .into(),
+        0x8889_000A => t(
+            "Gerät ist von einem anderen Programm exklusiv belegt",
+            "Another program has exclusive use of the device",
+        )
+        .into(),
+        0x8889_0010 => t(
+            "Windows-Audiodienst läuft nicht",
+            "The Windows audio service is not running",
+        )
+        .into(),
         _ => e.message(),
     };
     format!("{context}: {} (0x{code:08X})", text.trim())

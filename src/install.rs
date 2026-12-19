@@ -1,6 +1,7 @@
 //! Installs TrayTone for the current user, without admin rights: a copy of the EXE, a start menu
 //! entry and an entry under "Installed apps". Removes exactly these things again.
 
+use crate::lang::{t, tr};
 use std::fs;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -36,12 +37,13 @@ const KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\
 
 /// Where the installed EXE belongs: `%LOCALAPPDATA%\Programs\TrayTone\traytone.exe`
 fn target() -> Result<PathBuf, String> {
-    let base = std::env::var_os("LOCALAPPDATA").ok_or("%LOCALAPPDATA% fehlt")?;
+    let base = std::env::var_os("LOCALAPPDATA")
+        .ok_or(t("%LOCALAPPDATA% fehlt", "%LOCALAPPDATA% is missing"))?;
     Ok(Path::new(&base).join("Programs\\TrayTone\\traytone.exe"))
 }
 
 fn shortcut() -> Result<PathBuf, String> {
-    let base = std::env::var_os("APPDATA").ok_or("%APPDATA% fehlt")?;
+    let base = std::env::var_os("APPDATA").ok_or(t("%APPDATA% fehlt", "%APPDATA% is missing"))?;
     Ok(Path::new(&base).join("Microsoft\\Windows\\Start Menu\\Programs\\TrayTone.lnk"))
 }
 
@@ -57,9 +59,15 @@ pub fn is_installed() -> bool {
 pub fn location() -> String {
     let exe = std::env::current_exe().map_or_else(|e| e.to_string(), |p| p.display().to_string());
     if is_installed() {
-        format!("Installiert, läuft aus: {exe}")
+        tr!(
+            "Installiert, läuft aus: {exe}",
+            "Installed, running from: {exe}"
+        )
     } else {
-        format!("Nicht installiert, läuft aus: {exe}")
+        tr!(
+            "Nicht installiert, läuft aus: {exe}",
+            "Not installed, running from: {exe}"
+        )
     }
 }
 
@@ -75,7 +83,12 @@ pub fn start_installer(config: Option<&Path>) -> Result<(), String> {
     if let Some(path) = config {
         command.arg("--config").arg(path);
     }
-    detached(command.arg("install")).map_err(|e| format!("Installation startet nicht: {e}"))
+    detached(command.arg("install")).map_err(|e| {
+        tr!(
+            "Installation startet nicht: {e}",
+            "The installation does not start: {e}"
+        )
+    })
 }
 
 fn detached(command: &mut Command) -> std::io::Result<()> {
@@ -93,12 +106,17 @@ pub fn install(config: Option<&Path>) -> Result<(), String> {
     let result = try_install(config);
     match &result {
         Ok(()) => report(
-            "TrayTone ist installiert und läuft.\n\nDu findest es im Startmenü und entfernst es \
-             unter „Installierte Apps“.",
+            t(
+                "TrayTone ist installiert und läuft.\n\nDu findest es im Startmenü und entfernst es unter „Installierte Apps“.",
+                "TrayTone is installed and running.\n\nYou find it in the start menu and remove it under “Installed apps”.",
+            ),
             MB_ICONINFORMATION,
         ),
         Err(e) if !has_console() => report(
-            &format!("Die Installation ist fehlgeschlagen.\n\n{e}"),
+            &tr!(
+                "Die Installation ist fehlgeschlagen.\n\n{e}",
+                "The installation failed.\n\n{e}"
+            ),
             MB_ICONWARNING,
         ),
         // main() prints the error.
@@ -123,7 +141,13 @@ fn try_install(config: Option<&Path>) -> Result<(), String> {
     if let Some(path) = config {
         command.arg("--config").arg(path);
     }
-    detached(&mut command).map_err(|e| format!("{} startet nicht: {e}", target.display()))
+    detached(&mut command).map_err(|e| {
+        tr!(
+            "{} startet nicht: {e}",
+            "{} does not start: {e}",
+            target.display()
+        )
+    })
 }
 
 fn copy(source: &Path, target: &Path) -> Result<(), String> {
@@ -135,7 +159,11 @@ fn copy(source: &Path, target: &Path) -> Result<(), String> {
     while let Err(e) = fs::copy(source, target) {
         attempts += 1;
         if attempts == 20 {
-            return Err(format!("{} ist nicht schreibbar: {e}", target.display()));
+            return Err(tr!(
+                "{} ist nicht schreibbar: {e}",
+                "Cannot write {}: {e}",
+                target.display()
+            ));
         }
         std::thread::sleep(Duration::from_millis(250));
     }
@@ -156,9 +184,13 @@ fn stop_running() -> Result<(), String> {
         let _ = PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0));
         let ended = WaitForSingleObject(process, 10_000) == WAIT_OBJECT_0;
         let _ = CloseHandle(process);
-        ended
-            .then_some(())
-            .ok_or_else(|| "Das laufende TrayTone lässt sich nicht beenden".into())
+        ended.then_some(()).ok_or_else(|| {
+            t(
+                "Das laufende TrayTone lässt sich nicht beenden",
+                "Cannot stop the running TrayTone",
+            )
+            .into()
+        })
     }
 }
 
@@ -174,11 +206,16 @@ fn create_shortcut(file: &Path, target: &Path, config: Option<&Path>) -> Result<
             let arguments = format!("--config \"{}\"", path.display());
             link.SetArguments(&HSTRING::from(arguments))?;
         }
-        link.SetDescription(w!("Soundbar wach halten, Lautstärke per Mausrad"))?;
+        link.SetDescription(&HSTRING::from(t(
+            "Soundbar wach halten, Lautstärke per Mausrad",
+            "Keep the soundbar awake, change the volume with the mouse wheel",
+        )))?;
         link.cast::<IPersistFile>()?
             .Save(&HSTRING::from(file), true)
     };
-    create().map_err(|e: windows::core::Error| format!("Startmenü-Eintrag: {}", e.message()))
+    create().map_err(|e: windows::core::Error| {
+        tr!("Startmenü-Eintrag: {}", "Start menu entry: {}", e.message())
+    })
 }
 
 /// Creates the entry under "Installed apps".
@@ -225,8 +262,9 @@ fn set_text(name: PCWSTR, value: &str) -> Result<(), String> {
 }
 
 fn registry_error(e: windows::core::Error) -> String {
-    format!(
+    tr!(
         "Eintrag unter „Installierte Apps“ nicht änderbar: {}",
+        "Cannot change the entry under “Installed apps”: {}",
         e.message()
     )
 }
@@ -258,15 +296,20 @@ fn is_registered() -> bool {
 pub fn uninstall(quiet: bool) -> Result<(), String> {
     let target = target()?;
     if !target.exists() && !is_registered() {
-        return Err("TrayTone ist nicht installiert".into());
+        return Err(t(
+            "TrayTone ist nicht installiert",
+            "TrayTone is not installed",
+        )
+        .into());
     }
     let mut remove_settings = false;
     if !quiet {
-        let text = w!(
-            "TrayTone wird deinstalliert.\n\nSollen auch die Einstellungen und das Log gelöscht werden?"
-        );
+        let text = HSTRING::from(t(
+            "TrayTone wird deinstalliert.\n\nSollen auch die Einstellungen und das Log gelöscht werden?",
+            "TrayTone will be uninstalled.\n\nDo you also want to delete the settings and the log?",
+        ));
         let flags = MB_YESNOCANCEL | MB_ICONQUESTION | MB_SETFOREGROUND;
-        let answer = unsafe { MessageBoxW(None, text, w!("TrayTone"), flags) };
+        let answer = unsafe { MessageBoxW(None, &text, w!("TrayTone"), flags) };
         if answer == IDCANCEL {
             return Ok(());
         }
@@ -275,7 +318,10 @@ pub fn uninstall(quiet: bool) -> Result<(), String> {
     let result = remove(&target, remove_settings);
     if !quiet {
         match &result {
-            Ok(()) => report("TrayTone wurde entfernt.", MB_ICONINFORMATION),
+            Ok(()) => report(
+                t("TrayTone wurde entfernt.", "TrayTone has been removed."),
+                MB_ICONINFORMATION,
+            ),
             Err(e) if !has_console() => report(e, MB_ICONWARNING),
             Err(_) => {}
         }
@@ -289,7 +335,7 @@ fn remove(target: &Path, remove_settings: bool) -> Result<(), String> {
     if let Err(e) = fs::remove_file(shortcut()?)
         && e.kind() != std::io::ErrorKind::NotFound
     {
-        return Err(format!("Startmenü-Eintrag: {e}"));
+        return Err(tr!("Startmenü-Eintrag: {e}", "Start menu entry: {e}"));
     }
     if remove_settings {
         config::remove_data();
@@ -321,7 +367,12 @@ fn delete_program(target: &Path) -> Result<(), String> {
         .creation_flags(CREATE_NO_WINDOW.0)
         .spawn()
         .map(drop)
-        .map_err(|e| format!("Programmdatei nicht löschbar: {e}"))
+        .map_err(|e| {
+            tr!(
+                "Programmdatei nicht löschbar: {e}",
+                "Cannot delete the program file: {e}"
+            )
+        })
 }
 
 /// Tries for up to a minute. `rmdir` without `/s` only removes the folder if it is empty.

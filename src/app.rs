@@ -38,10 +38,11 @@ use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::audio::{self, Com, devices::Notifications};
 use crate::config::{self, Config, Pulse};
+use crate::lang::{t, tr};
 use crate::tray::{self, Action, Tray};
 use crate::update::{self, Version};
 use crate::wheel::{Hook, Notches, Volume};
-use crate::{autostart, install, log, settings};
+use crate::{autostart, install, lang, log, settings};
 
 pub const CLASS_NAME: PCWSTR = w!("TrayToneWindow");
 
@@ -157,7 +158,7 @@ pub fn run(config: Option<&Path>) -> Result<(), String> {
     }
     log::init(config::data_dir().join("traytone.log"));
     std::panic::set_hook(Box::new(|info| {
-        log::error(format!("Interner Fehler: {info}"))
+        log::error(tr!("Interner Fehler: {info}", "Internal error: {info}"))
     }));
     let result = run_resident(config);
     if let Err(e) = &result {
@@ -178,7 +179,12 @@ fn detach() -> Result<(), String> {
                 .spawn()
         })
         .map(drop)
-        .map_err(|e| format!("Start im Hintergrund fehlgeschlagen: {e}"))
+        .map_err(|e| {
+            tr!(
+                "Start im Hintergrund fehlgeschlagen: {e}",
+                "Could not start in the background: {e}"
+            )
+        })
 }
 
 fn run_resident(config: Option<&Path>) -> Result<(), String> {
@@ -187,14 +193,24 @@ fn run_resident(config: Option<&Path>) -> Result<(), String> {
         return Ok(());
     };
     let config_path = config.map_or_else(config::default_path, Path::to_path_buf);
-    log::info(format!("TrayTone {} gestartet", env!("CARGO_PKG_VERSION")));
+    log::info(tr!(
+        "TrayTone {} gestartet",
+        "TrayTone {} started",
+        env!("CARGO_PKG_VERSION")
+    ));
     log::info(install::location());
     let loaded = config::load(&config_path);
     loaded.warnings.iter().for_each(log::warn);
     if loaded.missing {
         match loaded.config.save(&config_path) {
-            Ok(()) => log::info("Config mit Standardwerten angelegt"),
-            Err(e) => log::error(format!("Config nicht schreibbar: {e}")),
+            Ok(()) => log::info(t(
+                "Config mit Standardwerten angelegt",
+                "Created config with default values",
+            )),
+            Err(e) => log::error(tr!(
+                "Config nicht schreibbar: {e}",
+                "Cannot write config: {e}"
+            )),
         }
     }
 
@@ -202,12 +218,18 @@ fn run_resident(config: Option<&Path>) -> Result<(), String> {
     let instance = unsafe { GetModuleHandleW(None) }
         .map_err(|e| e.message())?
         .into();
-    let hwnd = create_window(instance).map_err(|e| format!("Fenster: {}", e.message()))?;
+    let hwnd =
+        create_window(instance).map_err(|e| tr!("Fenster: {}", "Window: {}", e.message()))?;
     // Needed on PCs with modern standby, where the plain broadcast does not arrive.
     let _ =
         unsafe { RegisterSuspendResumeNotification(HANDLE(hwnd.0), DEVICE_NOTIFY_WINDOW_HANDLE) };
     let notifications = Notifications::register(hwnd, MSG_DEVICES)
-        .map_err(|e| log::error(audio::describe_error("Geräteänderungen", &e)))
+        .map_err(|e| {
+            log::error(audio::describe_error(
+                t("Geräteänderungen", "Device changes"),
+                &e,
+            ))
+        })
         .ok();
 
     let mut app = App {
@@ -237,14 +259,21 @@ fn run_resident(config: Option<&Path>) -> Result<(), String> {
     app.update_tray_icon();
     if update::was_updated() {
         install::refresh_version();
-        let text = format!("TrayTone ist jetzt auf Version {}.", Version::current());
+        let text = tr!(
+            "TrayTone ist jetzt auf Version {}.",
+            "TrayTone has been updated to version {}.",
+            Version::current()
+        );
         app.tray.inform(&text, false);
     }
     app.set_timer(TIMER_UPDATE, FIRST_UPDATE_CHECK);
     if app.config.pulse.enabled {
         app.schedule(FIRST_PULSE);
         if !app.config.pulse.has_device() {
-            log::warn("Kein Gerät gewählt, der Puls ruht bis zur Auswahl in den Einstellungen");
+            log::warn(t(
+                "Kein Gerät gewählt, der Puls ruht bis zur Auswahl in den Einstellungen",
+                "No device chosen, the pulse waits until you choose one in the settings",
+            ));
         }
     }
     APP.set(Some(app));
@@ -255,7 +284,7 @@ fn run_resident(config: Option<&Path>) -> Result<(), String> {
     message_loop();
     // Removes the tray icon and the hook.
     drop(APP.take());
-    log::info("TrayTone beendet");
+    log::info(t("TrayTone beendet", "TrayTone stopped"));
     if RESTART.get() {
         // Otherwise the new version would take this one for a running instance.
         let _ = unsafe { CloseHandle(instance_lock) };
@@ -458,7 +487,7 @@ fn toggle(change: impl FnOnce(&mut Config)) {
     }
 }
 
-fn open_settings() {
+pub fn open_settings() {
     if let Some(state) = with(|app| settings::Initial {
         config: app.config.clone(),
         autostart: autostart::is_enabled(app.custom_config()),
@@ -475,7 +504,11 @@ pub fn apply_settings(config: Config, autostart: bool) -> Result<(), String> {
         app.apply(config)?;
         if autostart != autostart::is_enabled(app.custom_config()) {
             autostart::set(autostart, app.custom_config())?;
-            log::info(format!("Autostart {}", on_off(autostart)));
+            log::info(tr!(
+                "Autostart {}",
+                "Start with Windows {}",
+                on_off(autostart)
+            ));
         }
         Ok(())
     })
@@ -506,9 +539,9 @@ pub fn update_or_check() {
         show_update_state();
         return;
     };
-    let text = format!(
-        "TrayTone {version} ist verfügbar, installiert ist {}.\n\nJetzt herunterladen und \
-         installieren? TrayTone startet dabei neu.\n\nWas sich geändert hat: {}",
+    let text = tr!(
+        "TrayTone {version} ist verfügbar, installiert ist {}.\n\nJetzt herunterladen und installieren? TrayTone startet dabei neu.\n\nWas sich geändert hat: {}",
+        "TrayTone {version} is available, you have {}.\n\nDownload and install it now? TrayTone will restart.\n\nWhat has changed: {}",
         Version::current(),
         update::RELEASES
     );
@@ -542,18 +575,27 @@ fn on_update_events(hwnd: HWND) {
             }
             UpdateEvent::Installed { version, result } => match result {
                 Ok(()) => {
-                    log::info(format!("Update auf {version} installiert, Neustart"));
+                    log::info(tr!(
+                        "Update auf {version} installiert, Neustart",
+                        "Update to {version} installed, restarting"
+                    ));
                     RESTART.set(true);
                     let _ = unsafe { DestroyWindow(hwnd) };
                 }
                 Err(e) => {
-                    log::error(format!("Update auf {version} fehlgeschlagen: {e}"));
+                    log::error(tr!(
+                        "Update auf {version} fehlgeschlagen: {e}",
+                        "Update to {version} failed: {e}"
+                    ));
                     with(|app| {
                         app.updating = None;
-                        app.update_status = "Update fehlgeschlagen".into();
+                        app.update_status = t("Update fehlgeschlagen", "Update failed").into();
                     });
                     show_update_state();
-                    let text = HSTRING::from(format!("Das Update ist fehlgeschlagen.\n\n{e}"));
+                    let text = HSTRING::from(tr!(
+                        "Das Update ist fehlgeschlagen.\n\n{e}",
+                        "The update failed.\n\n{e}"
+                    ));
                     let flags = MB_ICONWARNING | MB_SETFOREGROUND;
                     unsafe { MessageBoxW(settings::window(), &text, w!("TrayTone"), flags) };
                 }
@@ -582,8 +624,20 @@ impl App {
     /// Saves a new configuration and puts it into effect at once.
     fn apply(&mut self, new: Config) -> Result<(), String> {
         new.save(&self.config_path)
-            .map_err(|e| format!("Config nicht schreibbar: {e}"))?;
+            .map_err(|e| tr!("Config nicht schreibbar: {e}", "Cannot write config: {e}"))?;
         let old = std::mem::replace(&mut self.config, new);
+        if old.language != self.config.language {
+            lang::set(self.config.language);
+            self.update_status = self.update.map_or_else(
+                || format!("Version {}", Version::current()),
+                |version| {
+                    tr!(
+                        "Version {version} ist verfügbar",
+                        "Version {version} is available"
+                    )
+                },
+            );
+        }
         let (before, now) = (&old.pulse, &self.config.pulse);
         if before != now {
             let same_device =
@@ -594,10 +648,10 @@ impl App {
                 SOON
             };
             if before.enabled != now.enabled {
-                log::info(format!("Puls {}", on_off(now.enabled)));
+                log::info(tr!("Puls {}", "Pulse {}", on_off(now.enabled)));
             }
             if !same_device {
-                log::info(format!("Gerät: {}", now.device_name));
+                log::info(tr!("Gerät: {}", "Device: {}", now.device_name));
                 self.device_present = None;
                 self.found_by_name = false;
             }
@@ -612,14 +666,16 @@ impl App {
         }
         if old.tray_icon != self.config.tray_icon {
             self.update_tray_icon();
-            log::info(format!(
+            log::info(tr!(
                 "Symbol im Infobereich {}",
+                "Notification area icon {}",
                 on_off(self.config.tray_icon)
             ));
         }
         if old.check_updates != self.config.check_updates {
-            log::info(format!(
+            log::info(tr!(
                 "Tägliche Update-Suche {}",
+                "Daily update check {}",
                 on_off(self.config.check_updates)
             ));
             if self.config.check_updates {
@@ -628,7 +684,11 @@ impl App {
         }
         if old.wheel.enabled != self.config.wheel.enabled {
             self.update_hook();
-            log::info(format!("Mausrad {}", on_off(self.config.wheel.enabled)));
+            log::info(tr!(
+                "Mausrad {}",
+                "Mouse wheel {}",
+                on_off(self.config.wheel.enabled)
+            ));
         }
         self.update_tip();
         Ok(())
@@ -661,7 +721,10 @@ impl App {
         if self.config.wheel.enabled {
             match Hook::install(self.hwnd, MSG_WHEEL) {
                 Ok(hook) => self.hook = Some(hook),
-                Err(e) => log::error(format!("Mausrad-Hook nicht installierbar: {e}")),
+                Err(e) => log::error(tr!(
+                    "Mausrad-Hook nicht installierbar: {e}",
+                    "Cannot install the mouse wheel hook: {e}"
+                )),
             }
         }
     }
@@ -669,19 +732,21 @@ impl App {
     fn update_tip(&mut self) {
         let cfg = &self.config;
         let pulse = if !cfg.pulse.enabled {
-            "aus"
+            t("aus", "off")
         } else if !cfg.pulse.has_device() {
-            "kein Gerät gewählt"
+            t("kein Gerät gewählt", "no device chosen")
         } else if self.failures > 0 {
-            "Gerät nicht erreichbar"
+            t("Gerät nicht erreichbar", "device not available")
         } else if self.idle {
-            "pausiert"
+            t("pausiert", "paused")
         } else {
-            "an"
+            t("an", "on")
         };
         let wheel = on_off(cfg.wheel.enabled);
-        self.tray
-            .set_tip(format!("TrayTone\nPuls: {pulse}\nMausrad: {wheel}"));
+        self.tray.set_tip(tr!(
+            "TrayTone\nPuls: {pulse}\nMausrad: {wheel}",
+            "TrayTone\nPulse: {pulse}\nMouse wheel: {wheel}"
+        ));
     }
 
     fn on_wheel(&mut self, delta: i32) {
@@ -689,7 +754,7 @@ impl App {
         if notches != 0
             && let Err(e) = self.volume.change(notches, &self.config.wheel)
         {
-            log::warn(audio::describe_error("Lautstärke", &e));
+            log::warn(audio::describe_error(t("Lautstärke", "Volume"), &e));
         }
     }
 
@@ -713,16 +778,24 @@ impl App {
         self.device_present = Some(present);
         if present != before {
             if present {
-                log::info(format!("Gerät wieder da: {}", cfg.device_name));
+                log::info(tr!(
+                    "Gerät wieder da: {}",
+                    "Device is back: {}",
+                    cfg.device_name
+                ));
                 self.schedule(SOON);
             } else {
-                log::warn(format!("Gerät getrennt: {}", cfg.device_name));
+                log::warn(tr!(
+                    "Gerät getrennt: {}",
+                    "Device disconnected: {}",
+                    cfg.device_name
+                ));
             }
         }
     }
 
     fn on_resumed(&mut self) {
-        log::info("PC ist aufgewacht");
+        log::info(t("PC ist aufgewacht", "PC woke up"));
         self.volume.forget_device();
         // Windows may have dropped a hook that could not answer in time.
         self.update_hook();
@@ -747,9 +820,12 @@ impl App {
         if idle != self.idle {
             self.idle = idle;
             log::info(if idle {
-                "Keine Eingabe, Puls pausiert"
+                t("Keine Eingabe, Puls pausiert", "No input, pulse paused")
             } else {
-                "Wieder Eingabe, Puls läuft weiter"
+                t(
+                    "Wieder Eingabe, Puls läuft weiter",
+                    "Input again, pulse continues",
+                )
             });
             self.update_tip();
         }
@@ -775,18 +851,26 @@ impl App {
     }
 
     fn start_update_check(&mut self, manual: bool) {
-        self.start_update_thread("Suche läuft …", move || UpdateEvent::Checked {
-            manual,
-            result: update::check(),
+        self.start_update_thread(t("Suche läuft …", "Checking…"), move || {
+            UpdateEvent::Checked {
+                manual,
+                result: update::check(),
+            }
         });
     }
 
     fn start_install(&mut self, version: Version) {
-        log::info(format!("Update auf {version} wird geladen"));
-        self.start_update_thread("Update wird geladen …", move || UpdateEvent::Installed {
-            version,
-            result: update::install(version),
-        });
+        log::info(tr!(
+            "Update auf {version} wird geladen",
+            "Downloading update to {version}"
+        ));
+        self.start_update_thread(
+            t("Update wird geladen …", "Downloading update…"),
+            move || UpdateEvent::Installed {
+                version,
+                result: update::install(version),
+            },
+        );
     }
 
     fn start_update_thread(
@@ -826,20 +910,42 @@ impl App {
                 self.update_error.clear();
                 let current = Version::current();
                 if let Some(version) = update {
-                    log::info(format!("Update verfügbar: {version}"));
-                    self.update_status = format!("Version {version} ist verfügbar");
-                    let text =
-                        format!("Version {version} ist verfügbar. Zum Installieren klicken.");
+                    log::info(tr!(
+                        "Update verfügbar: {version}",
+                        "Update available: {version}"
+                    ));
+                    self.update_status = tr!(
+                        "Version {version} ist verfügbar",
+                        "Version {version} is available"
+                    );
+                    let text = tr!(
+                        "Version {version} ist verfügbar. Zum Installieren klicken.",
+                        "Version {version} is available. Click to install it."
+                    );
                     Some((text, true))
                 } else {
-                    self.update_status = format!("Version {current} ist aktuell");
-                    manual.then(|| (format!("Version {current} ist aktuell."), false))
+                    self.update_status = tr!(
+                        "Version {current} ist aktuell",
+                        "Version {current} is up to date"
+                    );
+                    manual.then(|| {
+                        (
+                            tr!(
+                                "Version {current} ist aktuell.",
+                                "Version {current} is up to date."
+                            ),
+                            false,
+                        )
+                    })
                 }
             }
             Err(e) => {
                 // Being offline for a while is normal and should not fill the log.
                 if e != self.update_error {
-                    log::warn(format!("Update-Suche fehlgeschlagen: {e}"));
+                    log::warn(tr!(
+                        "Update-Suche fehlgeschlagen: {e}",
+                        "Update check failed: {e}"
+                    ));
                 }
                 self.update_status = e.clone();
                 self.update_error = e.clone();
@@ -852,9 +958,9 @@ impl App {
         settings::UpdateState {
             status: self.updating.unwrap_or(&self.update_status).into(),
             button: if self.update.is_some() {
-                "Installieren…".into()
+                t("Installieren…", "Install…").into()
             } else {
-                "&Jetzt suchen".into()
+                t("&Jetzt suchen", "Check &now").into()
             },
             ready: self.updating.is_none(),
         }
@@ -883,21 +989,32 @@ impl App {
         let delay = match finished.result {
             Ok(report) => {
                 if self.failures > 0 {
-                    log::info("Gerät ist wieder erreichbar");
+                    log::info(t(
+                        "Gerät ist wieder erreichbar",
+                        "Device is available again",
+                    ));
                 }
                 log::info(if report.skipped {
-                    format!("Puls ausgelassen, es läuft Ton auf {}", report.device)
+                    tr!(
+                        "Puls ausgelassen, es läuft Ton auf {}",
+                        "Pulse skipped, sound is playing on {}",
+                        report.device
+                    )
                 } else {
-                    format!("Puls auf {}", report.device)
+                    tr!("Puls auf {}", "Pulse on {}", report.device)
                 });
                 if report.found_by_name && !self.found_by_name {
-                    log::info(format!(
+                    log::info(tr!(
                         "Gerät über den Namen wiedergefunden: {}",
+                        "Device found again by name: {}",
                         report.device
                     ));
                 }
                 if report.muted && !self.muted {
-                    log::warn("Das Gerät ist in Windows stummgeschaltet, der Puls bleibt stumm");
+                    log::warn(t(
+                        "Das Gerät ist in Windows stummgeschaltet, der Puls bleibt stumm",
+                        "The device is muted in Windows, the pulse stays silent",
+                    ));
                 }
                 self.found_by_name = report.found_by_name;
                 self.muted = report.muted;
@@ -910,7 +1027,10 @@ impl App {
                 self.failures += 1;
                 // Repeating the same line every few minutes would only fill the log.
                 if e != self.last_error {
-                    log::warn(format!("Puls fehlgeschlagen, neuer Versuch folgt: {e}"));
+                    log::warn(tr!(
+                        "Puls fehlgeschlagen, neuer Versuch folgt: {e}",
+                        "Pulse failed, will try again: {e}"
+                    ));
                 }
                 if finished.trigger == Trigger::Menu {
                     self.tray.warn(&e);
@@ -957,7 +1077,7 @@ fn idle_time() -> Duration {
 }
 
 fn on_off(on: bool) -> &'static str {
-    if on { "an" } else { "aus" }
+    if on { t("an", "on") } else { t("aus", "off") }
 }
 
 #[cfg(test)]

@@ -3,6 +3,7 @@
 //! The addresses are fixed and nothing but the program version is sent. A download is only used if
 //! it matches the SHA-256 file of the same release and runs with the expected version.
 
+use crate::lang::{t, tr};
 use std::ffi::c_void;
 use std::fmt;
 use std::fs;
@@ -78,12 +79,26 @@ pub fn check() -> Result<Option<Version>, String> {
         (200, body) => body,
         // There is no release yet.
         (404, _) => return Ok(None),
-        (status, _) => return Err(format!("GitHub antwortet mit Status {status}")),
+        (status, _) => {
+            return Err(tr!(
+                "GitHub antwortet mit Status {status}",
+                "GitHub responds with status {status}"
+            ));
+        }
     };
-    let release: Release =
-        serde_json::from_slice(&body).map_err(|_| "Unerwartete Antwort von GitHub")?;
-    let version = Version::parse(&release.tag_name)
-        .ok_or_else(|| format!("Unbekannte Version {:?}", release.tag_name))?;
+    let release: Release = serde_json::from_slice(&body).map_err(|_| {
+        t(
+            "Unerwartete Antwort von GitHub",
+            "Unexpected response from GitHub",
+        )
+    })?;
+    let version = Version::parse(&release.tag_name).ok_or_else(|| {
+        tr!(
+            "Unbekannte Version {:?}",
+            "Unknown version {:?}",
+            release.tag_name
+        )
+    })?;
     Ok((version > Version::current()).then_some(version))
 }
 
@@ -92,15 +107,27 @@ pub fn install(version: Version) -> Result<(), String> {
     let files = Files::of_this_exe()?;
     let download = |name: &str, limit| match get(&format!("{DOWNLOAD}/v{version}/{name}"), limit)? {
         (200, body) => Ok(body),
-        (status, _) => Err(format!("{name}: GitHub antwortet mit Status {status}")),
+        (status, _) => Err(tr!(
+            "{name}: GitHub antwortet mit Status {status}",
+            "{name}: GitHub responds with status {status}"
+        )),
     };
     let sums = download("traytone.exe.sha256", MAX_TEXT)?;
     let exe = download("traytone.exe", MAX_EXE)?;
     if expected_hash(&sums) != Some(sha256(&exe)?) {
-        return Err("Der Download ist beschädigt, die Prüfsumme stimmt nicht".into());
+        return Err(t(
+            "Der Download ist beschädigt, die Prüfsumme stimmt nicht",
+            "The download is damaged, the checksum does not match",
+        )
+        .into());
     }
-    fs::write(&files.new, &exe)
-        .map_err(|e| format!("{} ist nicht schreibbar: {e}", files.new.display()))?;
+    fs::write(&files.new, &exe).map_err(|e| {
+        tr!(
+            "{} ist nicht schreibbar: {e}",
+            "Cannot write {}: {e}",
+            files.new.display()
+        )
+    })?;
     let result = runs_as(&files.new, version).and_then(|()| files.swap());
     if result.is_err() {
         let _ = fs::remove_file(&files.new);
@@ -124,8 +151,14 @@ pub fn restart() -> Result<(), String> {
     };
     start().map_err(|e| {
         let restored = files.roll_back().and_then(|()| start());
-        let outcome = restored.map_or_else(|e| e.to_string(), |()| "alte Version läuft".into());
-        format!("Neue Version startet nicht: {e} ({outcome})")
+        let outcome = restored.map_or_else(
+            |e| e.to_string(),
+            |()| t("alte Version läuft", "old version is running").into(),
+        );
+        tr!(
+            "Neue Version startet nicht: {e} ({outcome})",
+            "The new version does not start: {e} ({outcome})"
+        )
     })
 }
 
@@ -197,7 +230,13 @@ impl Files {
 
     /// Windows does not allow overwriting a running EXE, but renaming it.
     fn swap(&self) -> Result<(), String> {
-        let fail = |e: std::io::Error| format!("{} nicht ersetzbar: {e}", self.exe.display());
+        let fail = |e: std::io::Error| {
+            tr!(
+                "{} nicht ersetzbar: {e}",
+                "Cannot replace {}: {e}",
+                self.exe.display()
+            )
+        };
         fs::rename(&self.exe, &self.old).map_err(fail)?;
         fs::rename(&self.new, &self.exe).map_err(|e| {
             let _ = fs::rename(&self.old, &self.exe);
@@ -218,11 +257,20 @@ fn runs_as(exe: &Path, version: Version) -> Result<(), String> {
         .stdin(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW.0)
         .output()
-        .map_err(|e| format!("Der Download startet nicht: {e}"))?;
+        .map_err(|e| {
+            tr!(
+                "Der Download startet nicht: {e}",
+                "The download does not start: {e}"
+            )
+        })?;
     if String::from_utf8_lossy(&output.stdout).trim() == format!("traytone {version}") {
         Ok(())
     } else {
-        Err("Der Download ist nicht die erwartete Version".into())
+        Err(t(
+            "Der Download ist nicht die erwartete Version",
+            "The download is not the expected version",
+        )
+        .into())
     }
 }
 
@@ -268,11 +316,24 @@ impl Drop for Handle {
 
 /// Returns the HTTP status and the body. Redirects are followed, but never from HTTPS to HTTP.
 fn get(url: &str, limit: usize) -> Result<(u32, Vec<u8>), String> {
-    let (secure, host, port, path) = split_url(url).ok_or("Ungültige Adresse")?;
+    let (secure, host, port, path) =
+        split_url(url).ok_or(t("Ungültige Adresse", "Invalid address"))?;
     request(secure, host, port, path, limit)
         // WinHTTP has no texts for its own errors, e.g. 12007 for an unknown host.
-        .map_err(|e| format!("GitHub nicht erreichbar (Fehler {})", e.code().0 & 0xFFFF))?
-        .ok_or_else(|| "Die Antwort von GitHub ist zu groß".into())
+        .map_err(|e| {
+            tr!(
+                "GitHub nicht erreichbar (Fehler {})",
+                "Cannot reach GitHub (error {})",
+                e.code().0 & 0xFFFF
+            )
+        })?
+        .ok_or_else(|| {
+            t(
+                "Die Antwort von GitHub ist zu groß",
+                "The response from GitHub is too large",
+            )
+            .into()
+        })
 }
 
 /// `None` if the body is larger than `limit`.

@@ -12,8 +12,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MF_CHECKED, MF_SEPARATOR, MF_STRING, PostMessageW, SM_CXSMICON, SetForegroundWindow,
     SetMenuDefaultItem, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WM_NULL,
 };
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::core::{HSTRING, PCWSTR};
 
+use crate::lang::{t, tr};
 use crate::resource::IDI_APP;
 use crate::update::Version;
 
@@ -172,24 +173,38 @@ pub fn show_menu(
             MF_STRING
         }
     };
-    let update = HSTRING::from(update.map_or_else(
-        || "Nach Updates suchen".into(),
-        |version| format!("Update auf {version} installieren…"),
-    ));
+    let update = update.map_or_else(
+        || t("Nach Updates suchen", "Check for updates").into(),
+        |version| {
+            tr!(
+                "Update auf {version} installieren…",
+                "Install update to {version}…"
+            )
+        },
+    );
     unsafe {
         let menu = CreatePopupMenu().ok()?;
         for (flags, action, text) in [
-            (check(pulse), Some(TogglePulse), w!("Puls aktiv")),
-            (check(wheel), Some(ToggleWheel), w!("Mausrad aktiv")),
-            (MF_SEPARATOR, None, w!("")),
-            (MF_STRING, Some(PulseNow), w!("Puls jetzt")),
-            (MF_STRING, Some(Settings), w!("Einstellungen…")),
-            (MF_STRING, Some(OpenLog), w!("Log öffnen")),
-            (MF_STRING, Some(Update), PCWSTR(update.as_ptr())),
-            (MF_SEPARATOR, None, w!("")),
-            (MF_STRING, Some(Quit), w!("Beenden")),
+            (check(pulse), Some(TogglePulse), t("Puls aktiv", "Pulse on")),
+            (
+                check(wheel),
+                Some(ToggleWheel),
+                t("Mausrad aktiv", "Mouse wheel on"),
+            ),
+            (MF_SEPARATOR, None, ""),
+            (MF_STRING, Some(PulseNow), t("Puls jetzt", "Pulse now")),
+            (MF_STRING, Some(Settings), t("Einstellungen…", "Settings…")),
+            (MF_STRING, Some(OpenLog), t("Log öffnen", "Open log")),
+            (MF_STRING, Some(Update), &update),
+            (MF_SEPARATOR, None, ""),
+            (MF_STRING, Some(Quit), t("Beenden", "Quit")),
         ] {
-            let _ = AppendMenuW(menu, flags, action.map_or(0, |a| a as usize), text);
+            let _ = AppendMenuW(
+                menu,
+                flags,
+                action.map_or(0, |a| a as usize),
+                &HSTRING::from(text),
+            );
         }
         let _ = SetMenuDefaultItem(menu, Settings as u32, 0);
         // Without these two calls, the menu would not close on a click elsewhere.

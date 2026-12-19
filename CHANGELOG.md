@@ -4,6 +4,8 @@
 
 ### Added
 
+- Version 0.2.0: The user interface is available in English and German. It follows the Windows language, or you
+  choose a fixed language in the settings.
 - Version 0.1.2: Link to information, help and source code on GitHub in the settings.
 - Version 0.1.1: The settings and the log show which folder TrayTone is running from.
 - First version 0.1.0.
@@ -24,4 +26,7 @@
 
 ### Changed
 
+- Version 0.2.0: New license, MIT with the Commons Clause. TrayTone may still be used, changed and shared free
+  of charge, but selling it needs the author's agreement.
+- Versions 0.1.1 and 0.1.2 are no longer offered for download.
 - The documentation on GitHub is in English.

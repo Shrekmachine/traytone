@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::lang::{Language, tr};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Signal {
@@ -101,6 +103,8 @@ impl Default for Wheel {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// Language of the user interface and the log.
+    pub language: Language,
     /// Show the icon in the notification area. Without it, starting the EXE again opens the
     /// settings.
     pub tray_icon: bool,
@@ -113,6 +117,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            language: Language::Auto,
             tray_icon: true,
             check_updates: true,
             pulse: Pulse::default(),
@@ -148,9 +153,11 @@ impl Config {
         let mut fix = |name: &str, value: i64, r: Range| -> i32 {
             let fixed = value.clamp(r.min.into(), r.max.into()) as i32;
             if i64::from(fixed) != value {
-                warnings.push(format!(
+                warnings.push(tr!(
                     "Config: {name} = {value} liegt außerhalb von {}..{}, verwende {fixed}",
-                    r.min, r.max
+                    "Config: {name} = {value} is outside {}..{}, using {fixed}",
+                    r.min,
+                    r.max
                 ));
             }
             fixed
@@ -204,8 +211,19 @@ fn parse(text: &str) -> Result<(Config, Vec<String>), String> {
             let warnings = config.sanitize();
             Ok((config, warnings))
         }
-        Err(e) => Err(format!("Config ungültig, verwende Standardwerte: {e}")),
+        Err(e) => Err(tr!(
+            "Config ungültig, verwende Standardwerte: {e}",
+            "Invalid config, using defaults: {e}"
+        )),
     }
+}
+
+/// Reads only the language, without any messages, because they depend on it.
+pub fn language(path: &Path) -> Language {
+    fs::read(path)
+        .ok()
+        .and_then(|bytes| parse(&String::from_utf8_lossy(&bytes)).ok())
+        .map_or(Language::Auto, |(config, _)| config.language)
 }
 
 pub struct Loaded {
@@ -231,7 +249,10 @@ pub fn load(path: &Path) -> Loaded {
         }
         Err(e) => (
             Config::default(),
-            vec![format!("Config nicht lesbar, verwende Standardwerte: {e}")],
+            vec![tr!(
+                "Config nicht lesbar, verwende Standardwerte: {e}",
+                "Cannot read config, using defaults: {e}"
+            )],
         ),
     };
     if invalid {

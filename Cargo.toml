@@ -1,10 +1,10 @@
 [package]
 name = "traytone"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Tiny Windows 11 tray tool: keeps a soundbar awake and adds mouse wheel volume to the taskbar"
-license = "MIT"
+license-file = "LICENSE"
 repository = "https://github.com/Shrekmachine/traytone"
 readme = "README.md"
 publish = false
@@ -21,6 +21,7 @@ version = "0.101"
 features = [
     "Win32_Devices_FunctionDiscovery",
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",

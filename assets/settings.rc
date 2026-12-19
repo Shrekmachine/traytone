@@ -1,0 +1,79 @@
+// The settings dialog. dialog.rc includes this file once per language: T(german, english) picks the
+// text, IDD is the dialog's ID.
+
+IDD DIALOGEX 0, 0, 320, 378
+STYLE DS_SHELLFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_APPWINDOW
+CAPTION T("TrayTone – Einstellungen", "TrayTone – Settings")
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    AUTOCHECKBOX    T("TrayTone mit &Windows starten", "Start TrayTone with &Windows"), IDC_AUTOSTART, 14, 8, 160, 10
+    RTEXT           T("Sprache:", "Language:"), IDC_STATIC, 180, 9, 54, 8
+    COMBOBOX        IDC_LANGUAGE, 239, 6, 74, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    AUTOCHECKBOX    T("Symbol im &Infobereich anzeigen (ohne Symbol: TrayTone zum Öffnen erneut starten)", "Show &icon in the notification area (without it: start TrayTone again to open this)"), IDC_TRAY_ICON, 14, 21, 299, 10
+    AUTOCHECKBOX    T("Täglic&h nach Updates suchen", "C&heck for updates daily"), IDC_CHECK_UPDATES, 14, 34, 108, 10
+    RTEXT           "", IDC_UPDATE_STATUS, 124, 35, 110, 8, SS_NOPREFIX | SS_ENDELLIPSIS
+    PUSHBUTTON      T("&Jetzt suchen", "Check &now"), IDC_UPDATE, 239, 32, 74, 14
+
+    GROUPBOX        T("Puls (Soundbar wach halten)", "Pulse (keep the soundbar awake)"), IDC_STATIC, 7, 53, 306, 212
+    AUTOCHECKBOX    T("&Puls aktiv", "&Pulse on"), IDC_PULSE_ENABLED, 14, 66, 120, 10
+    LTEXT           T("&Gerät:", "D&evice:"), IDC_STATIC, 14, 83, 52, 8
+    COMBOBOX        IDC_DEVICE, 70, 81, 174, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      T("&Neu laden", "&Reload"), IDC_RELOAD, 249, 80, 57, 14
+    LTEXT           T("Inter&vall:", "Inter&val:"), IDC_STATIC, 14, 100, 52, 8
+    EDITTEXT        IDC_INTERVAL, 70, 98, 48, 12, ES_NUMBER | ES_RIGHT
+    CONTROL         "", IDC_INTERVAL_SPIN, UPDOWN_CLASS, SPIN_STYLE, 0, 0, 0, 0
+    LTEXT           T("Minuten", "minutes"), IDC_STATIC, 122, 100, 60, 8
+    LTEXT           T("&Signal:", "Si&gnal:"), IDC_STATIC, 14, 117, 52, 8
+    COMBOBOX        IDC_SIGNAL, 70, 115, 92, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           T("Fre&quenz:", "Fre&quency:"), IDC_FREQUENCY_LABEL, 184, 117, 50, 8
+    EDITTEXT        IDC_FREQUENCY, 236, 115, 48, 12, ES_NUMBER | ES_RIGHT
+    CONTROL         "", IDC_FREQUENCY_SPIN, UPDOWN_CLASS, SPIN_STYLE, 0, 0, 0, 0
+    LTEXT           "Hz", IDC_STATIC, 288, 117, 18, 8
+    LTEXT           T("W&AV-Datei:", "W&AV file:"), IDC_WAV_LABEL, 14, 134, 52, 8
+    EDITTEXT        IDC_WAV, 70, 132, 174, 12, ES_AUTOHSCROLL
+    PUSHBUTTON      T("Durchsuchen…", "Browse…"), IDC_WAV_BROWSE, 249, 131, 57, 14
+    LTEXT           T("Da&uer:", "D&uration:"), IDC_DURATION_LABEL, 14, 151, 52, 8
+    EDITTEXT        IDC_DURATION, 70, 149, 48, 12, ES_NUMBER | ES_RIGHT
+    CONTROL         "", IDC_DURATION_SPIN, UPDOWN_CLASS, SPIN_STYLE, 0, 0, 0, 0
+    LTEXT           "ms", IDC_STATIC, 122, 151, 18, 8
+    LTEXT           T("Vor&lauf (Stille):", "&Lead-in (silent):"), IDC_STATIC, 184, 151, 50, 8
+    EDITTEXT        IDC_LEAD_IN, 236, 149, 48, 12, ES_NUMBER | ES_RIGHT
+    CONTROL         "", IDC_LEAD_IN_SPIN, UPDOWN_CLASS, SPIN_STYLE, 0, 0, 0, 0
+    LTEXT           "ms", IDC_STATIC, 288, 151, 18, 8
+    LTEXT           T("&Einblenden:", "&Fade-in:"), IDC_STATIC, 14, 168, 52, 8
+    EDITTEXT        IDC_FADE_IN, 70, 166, 48, 12, ES_NUMBER | ES_RIGHT
+    CONTROL         "", IDC_FADE_IN_SPIN, UPDOWN_CLASS, SPIN_STYLE, 0, 0, 0, 0
+    LTEXT           "ms", IDC_STATIC, 122, 168, 18, 8
+    LTEXT           T("Ausblen&den:", "Fa&de-out:"), IDC_STATIC, 184, 168, 50, 8
+    EDITTEXT        IDC_FADE_OUT, 236, 166, 48, 12, ES_NUMBER | ES_RIGHT
+    CONTROL         "", IDC_FADE_OUT_SPIN, UPDOWN_CLASS, SPIN_STYLE, 0, 0, 0, 0
+    LTEXT           "ms", IDC_STATIC, 288, 168, 18, 8
+    LTEXT           T("Pegel:", "Level:"), IDC_STATIC, 14, 186, 52, 8
+    CONTROL         "", IDC_LEVEL, TRACKBAR_CLASS, TBS_AUTOTICKS | WS_TABSTOP, 66, 183, 182, 18
+    LTEXT           "", IDC_LEVEL_TEXT, 252, 186, 54, 8
+    AUTOCHECKBOX    T("Aussetzen, wenn auf dem Gerät bereits &Ton läuft", "&Skip if sound is already playing on the device"), IDC_SKIP, 14, 206, 284, 10
+    AUTOCHECKBOX    T("Pausieren na&ch", "Pause after"), IDC_IDLE, 14, 223, 66, 10
+    EDITTEXT        IDC_IDLE_MINUTES, 82, 222, 48, 12, ES_NUMBER | ES_RIGHT
+    CONTROL         "", IDC_IDLE_SPIN, UPDOWN_CLASS, SPIN_STYLE, 0, 0, 0, 0
+    LTEXT           T("Minuten ohne Maus- oder Tastatureingabe", "minutes without mouse or keyboard input"), IDC_STATIC, 134, 224, 172, 8
+    PUSHBUTTON      T("Test-Puls", "Test pulse"), IDC_TEST, 14, 243, 60, 14
+    LTEXT           "", IDC_TEST_STATUS, 80, 242, 226, 18, SS_NOPREFIX
+
+    GROUPBOX        T("Lautstärke per Mausrad über der Taskleiste", "Volume by mouse wheel over the taskbar"), IDC_STATIC, 7, 271, 306, 50
+    AUTOCHECKBOX    T("&Mausrad aktiv", "&Mouse wheel on"), IDC_WHEEL_ENABLED, 14, 284, 120, 10
+    LTEXT           T("M&odus:", "M&ode:"), IDC_STATIC, 14, 302, 52, 8
+    COMBOBOX        IDC_WHEEL_MODE, 70, 300, 132, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           T("Sch&ritt:", "S&tep:"), IDC_STEP_LABEL, 212, 302, 24, 8
+    EDITTEXT        IDC_STEP, 236, 300, 48, 12, ES_NUMBER | ES_RIGHT
+    CONTROL         "", IDC_STEP_SPIN, UPDOWN_CLASS, SPIN_STYLE, 0, 0, 0, 0
+    LTEXT           "%", IDC_STATIC, 288, 302, 18, 8
+
+    LTEXT           "", IDC_LOCATION, 7, 327, 306, 8, SS_NOPREFIX | SS_PATHELLIPSIS
+    CONTROL         T("Infos, Hilfe und Quellcode: <a>github.com/Shrekmachine/traytone</a>", "Information, help and source code: <a>github.com/Shrekmachine/traytone</a>"), IDC_LINK, WC_LINK, WS_TABSTOP, 7, 339, 306, 10
+
+    PUSHBUTTON      T("TrayTone installieren…", "Install TrayTone…"), IDC_INSTALL, 7, 357, 96, 14
+    DEFPUSHBUTTON   "OK", IDOK, 130, 357, 57, 14
+    PUSHBUTTON      T("Abbrechen", "Cancel"), IDCANCEL, 193, 357, 57, 14
+    PUSHBUTTON      T("Ü&bernehmen", "Appl&y"), IDC_APPLY, 256, 357, 57, 14
+END

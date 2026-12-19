@@ -1,5 +1,6 @@
 //! Plays a clip on one specific device through WASAPI shared mode.
 
+use crate::lang::t;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -36,12 +37,12 @@ pub fn play(device: &IMMDevice, clip: &Clip, lead_in_ms: u32) -> Result<(), Stri
     };
     let lead = ms_to_frames(lead_in_ms, clip.rate);
     let total = lead + clip.frames() + ms_to_frames(TAIL_MS, clip.rate);
-    let stream = |e| describe_error("Audiostream", &e);
+    let stream = |e| describe_error(t("Audiostream", "Audio stream"), &e);
 
     unsafe {
         let client: IAudioClient = device
             .Activate(CLSCTX_ALL, None)
-            .map_err(|e| describe_error("Gerät öffnen", &e))?;
+            .map_err(|e| describe_error(t("Gerät öffnen", "Open device"), &e))?;
         // Windows converts from stereo float to whatever the device is set to.
         client
             .Initialize(
@@ -52,7 +53,7 @@ pub fn play(device: &IMMDevice, clip: &Clip, lead_in_ms: u32) -> Result<(), Stri
                 &format,
                 None,
             )
-            .map_err(|e| describe_error("Audiostream starten", &e))?;
+            .map_err(|e| describe_error(t("Audiostream starten", "Start audio stream"), &e))?;
         let buffer = client.GetBufferSize().map_err(stream)? as usize;
         let render: IAudioRenderClient = client.GetService().map_err(stream)?;
 
@@ -67,7 +68,11 @@ pub fn play(device: &IMMDevice, clip: &Clip, lead_in_ms: u32) -> Result<(), Stri
             }
             if Instant::now() > deadline {
                 let _ = client.Stop();
-                return Err("Audiostream: Gerät nimmt keine Daten mehr an".into());
+                return Err(t(
+                    "Audiostream: Gerät nimmt keine Daten mehr an",
+                    "Audio stream: The device no longer accepts data",
+                )
+                .into());
             }
             let frames = buffer.saturating_sub(padding).min(total - position);
             if frames > 0 {

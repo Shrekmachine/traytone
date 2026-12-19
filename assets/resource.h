@@ -1,6 +1,7 @@
 // Control IDs, shared with the Rust code through build.rs.
 #define IDI_APP              1
 #define IDD_SETTINGS         100
+#define IDD_SETTINGS_EN      101
 
 #define IDC_AUTOSTART        1001
 #define IDC_PULSE_ENABLED    1002
@@ -45,3 +46,4 @@
 #define IDC_INSTALL          1041
 #define IDC_LOCATION         1042
 #define IDC_LINK             1043
+#define IDC_LANGUAGE         1044

@@ -29,33 +29,61 @@ use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 use crate::audio::{self, Report, devices};
 use crate::config::{self, Config, NoiseColor, Pulse, Range, Signal, Wheel, WheelMode};
+use crate::lang::{Language, Pair, pick, t, tr};
 use crate::resource::*;
-use crate::{app, install, log, update};
+use crate::{app, install, lang, log, update};
 
 const TBM_GETPOS: u32 = WM_USER;
 
-const SIGNALS: [(&str, Signal, Option<NoiseColor>); 5] = [
-    ("Weißes Rauschen", Signal::Noise, Some(NoiseColor::White)),
-    ("Rosa Rauschen", Signal::Noise, Some(NoiseColor::Pink)),
-    ("Braunes Rauschen", Signal::Noise, Some(NoiseColor::Brown)),
-    ("Sinuston", Signal::Sine, None),
-    ("WAV-Datei", Signal::Wav, None),
+const LANGUAGES: [(Pair, Language); 3] = [
+    (["Automatisch", "Automatic"], Language::Auto),
+    (["Deutsch", "Deutsch"], Language::De),
+    (["English", "English"], Language::En),
 ];
 
-const WHEEL_MODES: [(&str, WheelMode); 2] = [
-    ("Lautstärketasten (mit Anzeige)", WheelMode::Keys),
-    ("Direkt (eigene Schrittweite)", WheelMode::Direct),
+const SIGNALS: [(Pair, Signal, Option<NoiseColor>); 5] = [
+    (
+        ["Weißes Rauschen", "White noise"],
+        Signal::Noise,
+        Some(NoiseColor::White),
+    ),
+    (
+        ["Rosa Rauschen", "Pink noise"],
+        Signal::Noise,
+        Some(NoiseColor::Pink),
+    ),
+    (
+        ["Braunes Rauschen", "Brown noise"],
+        Signal::Noise,
+        Some(NoiseColor::Brown),
+    ),
+    (["Sinuston", "Sine tone"], Signal::Sine, None),
+    (["WAV-Datei", "WAV file"], Signal::Wav, None),
+];
+
+const WHEEL_MODES: [(Pair, WheelMode); 2] = [
+    (
+        [
+            "Lautstärketasten (mit Anzeige)",
+            "Volume keys (with display)",
+        ],
+        WheelMode::Keys,
+    ),
+    (
+        ["Direkt (eigene Schrittweite)", "Direct (own step size)"],
+        WheelMode::Direct,
+    ),
 ];
 
 /// A number field with its up-down control and its name for error messages.
 struct Number {
     edit: i32,
     spin: i32,
-    name: &'static str,
+    name: Pair,
     range: Range,
 }
 
-const fn number(edit: i32, spin: i32, name: &'static str, range: Range) -> Number {
+const fn number(edit: i32, spin: i32, name: Pair, range: Range) -> Number {
     Number {
         edit,
         spin,
@@ -67,36 +95,51 @@ const fn number(edit: i32, spin: i32, name: &'static str, range: Range) -> Numbe
 const INTERVAL: Number = number(
     IDC_INTERVAL,
     IDC_INTERVAL_SPIN,
-    "Intervall",
+    ["Intervall", "Interval"],
     config::INTERVAL_MINUTES,
 );
 const FREQUENCY: Number = number(
     IDC_FREQUENCY,
     IDC_FREQUENCY_SPIN,
-    "Frequenz",
+    ["Frequenz", "Frequency"],
     config::SINE_HZ,
 );
 const DURATION: Number = number(
     IDC_DURATION,
     IDC_DURATION_SPIN,
-    "Dauer",
+    ["Dauer", "Duration"],
     config::DURATION_MS,
 );
-const LEAD_IN: Number = number(IDC_LEAD_IN, IDC_LEAD_IN_SPIN, "Vorlauf", config::LEAD_IN_MS);
-const FADE_IN: Number = number(IDC_FADE_IN, IDC_FADE_IN_SPIN, "Einblenden", config::FADE_MS);
+const LEAD_IN: Number = number(
+    IDC_LEAD_IN,
+    IDC_LEAD_IN_SPIN,
+    ["Vorlauf", "Lead-in"],
+    config::LEAD_IN_MS,
+);
+const FADE_IN: Number = number(
+    IDC_FADE_IN,
+    IDC_FADE_IN_SPIN,
+    ["Einblenden", "Fade-in"],
+    config::FADE_MS,
+);
 const FADE_OUT: Number = number(
     IDC_FADE_OUT,
     IDC_FADE_OUT_SPIN,
-    "Ausblenden",
+    ["Ausblenden", "Fade-out"],
     config::FADE_MS,
 );
 const IDLE: Number = number(
     IDC_IDLE_MINUTES,
     IDC_IDLE_SPIN,
-    "Pausieren nach",
+    ["Pausieren nach", "Pause after"],
     config::IDLE_MINUTES,
 );
-const STEP: Number = number(IDC_STEP, IDC_STEP_SPIN, "Schritt", config::STEP_PERCENT);
+const STEP: Number = number(
+    IDC_STEP,
+    IDC_STEP_SPIN,
+    ["Schritt", "Step"],
+    config::STEP_PERCENT,
+);
 
 pub struct Initial {
     pub config: Config,
@@ -139,10 +182,15 @@ pub fn open(initial: Initial) {
             dwICC: ICC_STANDARD_CLASSES | ICC_BAR_CLASSES | ICC_UPDOWN_CLASS | ICC_LINK_CLASS,
         };
         let _ = InitCommonControlsEx(&classes);
+        let template = if lang::english() {
+            IDD_SETTINGS_EN
+        } else {
+            IDD_SETTINGS
+        };
         let created = GetModuleHandleW(None).and_then(|module| {
             CreateDialogParamW(
                 Some(module.into()),
-                PCWSTR(IDD_SETTINGS as usize as *const u16),
+                PCWSTR(template as usize as *const u16),
                 None,
                 Some(dialog_proc),
                 LPARAM(&raw const initial as isize),
@@ -153,8 +201,9 @@ pub fn open(initial: Initial) {
                 let _ = ShowWindow(dialog, SW_SHOWNORMAL);
                 let _ = SetForegroundWindow(dialog);
             }
-            Err(e) => log::error(format!(
+            Err(e) => log::error(tr!(
                 "Einstellungen lassen sich nicht öffnen: {}",
+                "Cannot open the settings: {}",
                 e.message()
             )),
         }
@@ -195,8 +244,12 @@ pub fn window() -> Option<HWND> {
 pub fn on_test_done(result: &Result<Report, String>) {
     let Some(dialog) = DIALOG.get() else { return };
     let text = match result {
-        Ok(r) if r.muted => "Abgespielt, aber das Gerät ist in Windows stummgeschaltet.".into(),
-        Ok(r) => format!("Abgespielt auf {}", r.device),
+        Ok(r) if r.muted => t(
+            "Abgespielt, aber das Gerät ist in Windows stummgeschaltet.",
+            "Played, but the device is muted in Windows.",
+        )
+        .into(),
+        Ok(r) => tr!("Abgespielt auf {}", "Played on {}", r.device),
         Err(e) => e.clone(),
     };
     set_text(dialog, IDC_TEST_STATUS, &text);
@@ -250,7 +303,12 @@ fn on_command(dialog: HWND, id: i32, notification: u32) {
         }
         _ if id == IDCANCEL.0 => close(dialog),
         IDC_APPLY => {
-            apply(dialog);
+            let before = lang::english();
+            // The dialog has to be created anew in the other language.
+            if apply(dialog) && lang::english() != before {
+                close(dialog);
+                app::open_settings();
+            }
         }
         IDC_RELOAD => {
             let (id, name) = selected_device(dialog);
@@ -263,7 +321,11 @@ fn on_command(dialog: HWND, id: i32, notification: u32) {
         }
         IDC_TEST => {
             if let Some(config) = read_or_complain(dialog) {
-                set_text(dialog, IDC_TEST_STATUS, "Test-Puls läuft …");
+                set_text(
+                    dialog,
+                    IDC_TEST_STATUS,
+                    t("Test-Puls läuft …", "Playing test pulse…"),
+                );
                 enable(dialog, IDC_TEST, false);
                 app::start_test_pulse(config.pulse);
             }
@@ -277,7 +339,7 @@ fn on_command(dialog: HWND, id: i32, notification: u32) {
                 complain(dialog, &e);
             }
         }
-        IDC_DEVICE | IDC_SIGNAL | IDC_WHEEL_MODE => {
+        IDC_LANGUAGE | IDC_DEVICE | IDC_SIGNAL | IDC_WHEEL_MODE => {
             if notification == CBN_SELCHANGE {
                 update_enabled(dialog);
                 changed(dialog);
@@ -375,20 +437,29 @@ fn init(dialog: HWND, initial: &Initial) {
     send(dialog, IDC_WAV, EM_SETLIMITTEXT, 1024, 0);
     set_text(dialog, IDC_WAV, wav_path);
 
+    let current = LANGUAGES
+        .iter()
+        .position(|(_, language)| *language == initial.config.language);
+    fill_combo(
+        dialog,
+        IDC_LANGUAGE,
+        LANGUAGES.iter().map(|l| pick(l.0)),
+        current.unwrap_or(0),
+    );
     let current = SIGNALS
         .iter()
         .position(|(_, s, color)| s == signal && color.is_none_or(|c| c == *noise_color));
     fill_combo(
         dialog,
         IDC_SIGNAL,
-        SIGNALS.iter().map(|s| s.0),
+        SIGNALS.iter().map(|s| pick(s.0)),
         current.unwrap_or(0),
     );
     let current = WHEEL_MODES.iter().position(|(_, mode)| *mode == wheel.mode);
     fill_combo(
         dialog,
         IDC_WHEEL_MODE,
-        WHEEL_MODES.iter().map(|m| m.0),
+        WHEEL_MODES.iter().map(|m| pick(m.0)),
         current.unwrap_or(0),
     );
 
@@ -412,11 +483,11 @@ fn fill_devices(dialog: HWND, id: &str, name: &str) {
         set_text(
             dialog,
             IDC_TEST_STATUS,
-            &audio::describe_error("Geräte auflisten", &e),
+            &audio::describe_error(t("Geräte auflisten", "List devices"), &e),
         );
         Vec::new()
     });
-    let mut labels = vec!["(kein Gerät gewählt)".to_string()];
+    let mut labels = vec![t("(kein Gerät gewählt)", "(no device chosen)").to_string()];
     let mut choices = vec![DeviceChoice {
         id: String::new(),
         name: String::new(),
@@ -438,7 +509,7 @@ fn fill_devices(dialog: HWND, id: &str, name: &str) {
             Some((i, _)) => i + 1,
             None => {
                 let label = if name.is_empty() { id } else { name };
-                labels.push(format!("{label} (nicht verbunden)"));
+                labels.push(tr!("{label} (nicht verbunden)", "{label} (not connected)"));
                 choices.push(DeviceChoice {
                     id: id.into(),
                     name: name.into(),
@@ -507,9 +578,10 @@ fn read(dialog: HWND) -> Result<Config, (i32, String)> {
             Ok(value) if (min..=max).contains(&value) => Ok(value as u32),
             _ => Err((
                 field.edit,
-                format!(
+                tr!(
                     "{}: Bitte eine Zahl von {min} bis {max} eingeben.",
-                    field.name
+                    "{}: Please enter a number from {min} to {max}.",
+                    pick(field.name)
                 ),
             )),
         }
@@ -517,6 +589,7 @@ fn read(dialog: HWND) -> Result<Config, (i32, String)> {
     let (_, signal, color) = SIGNALS[selection(dialog, IDC_SIGNAL).min(SIGNALS.len() - 1)];
     let (device_id, device_name) = selected_device(dialog);
     let config = Config {
+        language: LANGUAGES[selection(dialog, IDC_LANGUAGE).min(LANGUAGES.len() - 1)].1,
         tray_icon: checked(dialog, IDC_TRAY_ICON),
         check_updates: checked(dialog, IDC_CHECK_UPDATES),
         pulse: Pulse {
@@ -546,7 +619,11 @@ fn read(dialog: HWND) -> Result<Config, (i32, String)> {
     if signal == Signal::Wav && !Path::new(&config.pulse.wav_path).is_file() {
         return Err((
             IDC_WAV,
-            "WAV-Datei: Bitte eine vorhandene Datei wählen.".into(),
+            t(
+                "WAV-Datei: Bitte eine vorhandene Datei wählen.",
+                "WAV file: Please choose an existing file.",
+            )
+            .into(),
         ));
     }
     Ok(config)
@@ -594,10 +671,14 @@ fn close(dialog: HWND) {
 
 fn browse_wav(dialog: HWND) -> Option<String> {
     let mut buffer = [0u16; 1024];
+    let filter = HSTRING::from(t(
+        "WAV-Dateien (*.wav)\0*.wav\0Alle Dateien\0*.*\0",
+        "WAV files (*.wav)\0*.wav\0All files\0*.*\0",
+    ));
     let mut request = OPENFILENAMEW {
         lStructSize: size_of::<OPENFILENAMEW>() as u32,
         hwndOwner: dialog,
-        lpstrFilter: w!("WAV-Dateien (*.wav)\0*.wav\0Alle Dateien\0*.*\0"),
+        lpstrFilter: PCWSTR(filter.as_ptr()),
         lpstrFile: PWSTR(buffer.as_mut_ptr()),
         nMaxFile: buffer.len() as u32,
         Flags: OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR,

@@ -3,6 +3,7 @@ mod audio;
 mod autostart;
 mod config;
 mod install;
+mod lang;
 mod log;
 mod settings;
 mod tray;
@@ -20,7 +21,9 @@ use std::process::ExitCode;
 
 use windows::Win32::System::Com::COINIT_MULTITHREADED;
 
-const HELP: &str = "\
+use crate::lang::{t, tr};
+
+const HELP_DE: &str = "\
 TrayTone – hält Soundbars wach und regelt die Lautstärke per Mausrad über der Taskleiste.
 
 Aufruf:
@@ -36,6 +39,23 @@ Optionen:
   -V, --version      Version
 
 Mehr Infos: https://github.com/Shrekmachine/traytone";
+
+const HELP_EN: &str = "\
+TrayTone – keeps soundbars awake and changes the volume with the mouse wheel over the taskbar.
+
+Usage:
+  traytone                             start in the notification area
+  traytone list                        show playback devices
+  traytone pulse [--device <ID|name>]  play one pulse
+  traytone install                     install for the current user
+  traytone uninstall [--quiet]         remove again
+
+Options:
+  --config <file>    use another config file
+  -h, --help         this help
+  -V, --version      version
+
+More information: https://github.com/Shrekmachine/traytone";
 
 enum Command {
     Daemon,
@@ -74,7 +94,7 @@ fn parse_args() -> Result<Option<Args>, lexopt::Error> {
                 args.command = Command::Uninstall { quiet: true };
             }
             Short('h') | Long("help") => {
-                println!("{HELP}");
+                println!("{}", t(HELP_DE, HELP_EN));
                 return Ok(None);
             }
             Short('V') | Long("version") => {
@@ -87,7 +107,9 @@ fn parse_args() -> Result<Option<Args>, lexopt::Error> {
                     Some("pulse") => Command::Pulse { device: None },
                     Some("install") => Command::Install,
                     Some("uninstall") => Command::Uninstall { quiet: false },
-                    _ => return Err(format!("unbekannter Befehl {v:?}").into()),
+                    _ => {
+                        return Err(tr!("unbekannter Befehl {v:?}", "unknown command {v:?}").into());
+                    }
                 };
                 has_command = true;
             }
@@ -98,15 +120,19 @@ fn parse_args() -> Result<Option<Args>, lexopt::Error> {
 }
 
 fn main() -> ExitCode {
+    lang::set(config::language(&config::default_path()));
     let args = match parse_args() {
         Ok(Some(args)) => args,
         Ok(None) => return ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("Fehler: {e}\n\n{HELP}");
+            eprintln!("{}: {e}\n\n{}", t("Fehler", "Error"), t(HELP_DE, HELP_EN));
             return ExitCode::from(2);
         }
     };
     let config_path = args.config.clone().unwrap_or_else(config::default_path);
+    if args.config.is_some() {
+        lang::set(config::language(&config_path));
+    }
     let result = match args.command {
         Command::Daemon => app::run(args.config.as_deref()),
         Command::List => list(),
@@ -117,7 +143,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("Fehler: {e}");
+            eprintln!("{}: {e}", t("Fehler", "Error"));
             ExitCode::FAILURE
         }
     }
@@ -125,17 +151,23 @@ fn main() -> ExitCode {
 
 fn list() -> Result<(), String> {
     let _com = audio::Com::init(COINIT_MULTITHREADED);
-    let devices =
-        audio::devices::list().map_err(|e| audio::describe_error("Geräte auflisten", &e))?;
+    let devices = audio::devices::list()
+        .map_err(|e| audio::describe_error(t("Geräte auflisten", "List devices"), &e))?;
     if devices.is_empty() {
-        println!("Keine aktiven Wiedergabegeräte gefunden.");
+        println!(
+            "{}",
+            t(
+                "Keine aktiven Wiedergabegeräte gefunden.",
+                "No active playback devices found."
+            )
+        );
     }
     for d in devices {
         println!(
             "{}{}",
             d.name,
             if d.is_default {
-                "  [Standardgerät]"
+                t("  [Standardgerät]", "  [default device]")
             } else {
                 ""
             }
@@ -157,9 +189,22 @@ fn pulse(config_path: &Path, device: Option<String>) -> Result<(), String> {
     }
     let _com = audio::Com::init(COINIT_MULTITHREADED);
     let report = audio::pulse(&cfg, true)?;
-    println!("Puls abgespielt auf: {}", report.device);
+    println!(
+        "{}",
+        tr!(
+            "Puls abgespielt auf: {}",
+            "Pulse played on: {}",
+            report.device
+        )
+    );
     if report.muted {
-        println!("Hinweis: Das Gerät ist in Windows stummgeschaltet.");
+        println!(
+            "{}",
+            t(
+                "Hinweis: Das Gerät ist in Windows stummgeschaltet.",
+                "Note: The device is muted in Windows."
+            )
+        );
     }
     Ok(())
 }

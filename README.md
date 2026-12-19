@@ -8,8 +8,10 @@ A small tray program for Windows 11 with two features that can be switched on an
 A single EXE of about 0.5 MB, without a service and without admin rights. You can install it, but you do
 not have to.
 
-The user interface is in German. This page therefore gives the German labels, with a translation where it
-helps.
+The user interface is available in English and German.
+
+**Why it exists:** The author's JBL soundbar switches itself off when it hears nothing for a while, and this
+behaviour cannot be changed in its settings. TrayTone was written to keep it awake.
 
 ## Features
 
@@ -38,23 +40,23 @@ separate islands, the wheel also works between them. Full-screen programs are ex
 
 | Mode | Behaviour |
 |---|---|
-| Lautstärketasten, "volume keys" (`keys`) | Shows the Windows volume display, changes by 2 % per step |
-| Direkt, "direct" (`direct`) | Step size of your choice, no display |
+| Volume keys (`keys`) | Shows the Windows volume display, changes by 2 % per step |
+| Direct (`direct`) | Step size of your choice, no display |
 
 ## Download and installation
 
 1. Download the latest `traytone.exe` from [Releases](https://github.com/Shrekmachine/traytone/releases)
    and start it. The settings open on the first start.
-2. Choose the device under **Gerät** and check it with **Test-Puls** (test pulse).
-3. Click **TrayTone installieren…** (install TrayTone) at the bottom left. You can then delete the download.
+2. Choose the device under **Device** and check it with **Test pulse**.
+3. Click **Install TrayTone…** at the bottom left. You can then delete the download.
 
 The installation copies the EXE to `%LOCALAPPDATA%\Programs\TrayTone` and adds entries to the start menu
 and to **Settings → Apps → Installed apps**. That is also where you remove TrayTone. When uninstalling, you
 decide whether to delete the settings and the log as well.
 
 Without installation, TrayTone runs from any folder. The bottom of the settings shows where it is currently
-running from. If you move the EXE, switch on **TrayTone mit Windows starten** (start with Windows) again,
-because the entry remembers the location.
+running from. If you move the EXE, switch on **Start TrayTone with Windows** again, because the entry
+remembers the location.
 
 **SmartScreen:** The EXE is not signed, so Windows may show "Windows protected your PC" on the first start.
 Choose **More info → Run anyway** to start the program. To check that the download is unchanged, compare it
@@ -70,7 +72,7 @@ TrayTone asks GitHub once a day whether there is a new version and tells you abo
 or installed until you agree. TrayTone then restarts and keeps your settings.
 
 - To check manually, use the tray menu or the settings. The settings also let you switch off the daily
-  check (**Täglich nach Updates suchen**).
+  check (**Check for updates daily**).
 - Only the version number of TrayTone is sent. As with any request, GitHub sees the IP address.
 - A download is only used if its checksum matches the file `traytone.exe.sha256` from the release and it
   reports the expected version.
@@ -81,6 +83,9 @@ Right-click the tray icon to open the menu, double-click it to open the settings
 running, starting the EXE again also opens the settings.
 
 You can hide the icon in the settings. To get back to the settings, start the EXE again.
+
+TrayTone uses German if Windows is in German, otherwise English. You can choose a fixed language at the top
+of the settings.
 
 To remove TrayTone if you did not install it, switch off the start with Windows in the settings, quit
 TrayTone and delete the EXE and the folder `%APPDATA%\TrayTone`.
@@ -111,6 +116,7 @@ is not valid JSON, the defaults apply. The broken file is kept as `config.json.i
 
 | Entry | Default | Meaning |
 |---|---|---|
+| `language` | `"auto"` | `auto` (follows Windows), `de` or `en` |
 | `tray_icon` | `true` | Show the icon in the notification area |
 | `check_updates` | `true` | Check for updates once a day |
 
@@ -145,8 +151,8 @@ is not valid JSON, the defaults apply. The broken file is kept as `config.json.i
 
 ## Troubleshooting
 
-- **What happened?** The log `%APPDATA%\TrayTone\traytone.log` lists every pulse and every error, in German.
-  It is limited to two files of 512 KB each.
+- **What happened?** The log `%APPDATA%\TrayTone\traytone.log` lists every pulse and every error. It is
+  limited to two files of 512 KB each.
 - **The soundbar still turns off:** Increase the level or duration and shorten the interval. The level
   applies on top of the Windows volume of the device. If the device is muted, no signal arrives.
 - **The mouse wheel does not respond:** While a program with admin rights is in the foreground, Windows does
@@ -177,4 +183,7 @@ To create a release, push a tag `v<version>` that matches the version in `Cargo.
 
 ## License
 
-[MIT](LICENSE)
+[MIT with the Commons Clause](LICENSE): You may use, change and share TrayTone free of charge, also in a
+changed version. You may not charge money for it, or for a product or service that is essentially based on
+it, unless you have agreed this with the author. To ask, open an
+[issue](https://github.com/Shrekmachine/traytone/issues).

@@ -1,5 +1,6 @@
 //! Playback devices: listing, finding the configured one again, change notifications.
 
+use crate::lang::{t, tr};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Foundation::{HWND, LPARAM, PROPERTYKEY, WPARAM};
 use windows::Win32::Media::Audio::{
@@ -50,7 +51,7 @@ fn describe(handle: IMMDevice, default_id: &str) -> Result<Device> {
     let store = unsafe { handle.OpenPropertyStore(STGM_READ)? };
     Ok(Device {
         name: friendly_name(&store)?,
-        format: device_format(&store).unwrap_or_else(|| "unbekannt".into()),
+        format: device_format(&store).unwrap_or_else(|| t("unbekannt", "unknown").into()),
         is_default: id == default_id,
         id,
         handle,
@@ -90,7 +91,10 @@ fn device_format(store: &IPropertyStore) -> Option<String> {
         let text = usable.then(|| {
             let f = blob.pBlobData.cast::<WAVEFORMATEX>().read_unaligned();
             let (rate, channels, bits) = (f.nSamplesPerSec, f.nChannels, f.wBitsPerSample);
-            format!("{rate} Hz, {channels} Kanäle, {bits} Bit")
+            tr!(
+                "{rate} Hz, {channels} Kanäle, {bits} Bit",
+                "{rate} Hz, {channels} channels, {bits} bit"
+            )
         });
         let _ = PropVariantClear(&mut value);
         text

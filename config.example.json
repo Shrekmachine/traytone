@@ -1,4 +1,5 @@
 {
+  "language": "auto",
   "tray_icon": true,
   "check_updates": true,
   "pulse": {

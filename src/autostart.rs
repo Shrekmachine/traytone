@@ -1,5 +1,6 @@
 //! Start at sign-in through the per-user Run key. Touches only its own value.
 
+use crate::lang::tr;
 use std::path::Path;
 
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
@@ -63,7 +64,12 @@ fn read() -> Option<String> {
 }
 
 pub fn set(enabled: bool, config: Option<&Path>) -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| format!("Autostart nicht änderbar: {e}"))?;
+    let exe = std::env::current_exe().map_err(|e| {
+        tr!(
+            "Autostart nicht änderbar: {e}",
+            "Cannot change the start with Windows: {e}"
+        )
+    })?;
     write(enabled.then(|| command(&exe, config)).as_deref())
 }
 
@@ -81,7 +87,11 @@ fn write(command: Option<&str>) -> Result<(), String> {
             other => other,
         }
     };
-    status
-        .ok()
-        .map_err(|e| format!("Autostart nicht änderbar: {}", e.message()))
+    status.ok().map_err(|e| {
+        tr!(
+            "Autostart nicht änderbar: {}",
+            "Cannot change the start with Windows: {}",
+            e.message()
+        )
+    })
 }

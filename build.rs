@@ -4,7 +4,13 @@ use std::fmt::Write;
 use std::{env, fs, path::Path};
 
 fn main() {
-    for file in ["resource.h", "dialog.rc", "app.manifest", "icon.ico"] {
+    for file in [
+        "resource.h",
+        "dialog.rc",
+        "settings.rc",
+        "app.manifest",
+        "icon.ico",
+    ] {
         println!("cargo:rerun-if-changed=assets/{file}");
     }
 
