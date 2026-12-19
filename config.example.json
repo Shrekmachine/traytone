@@ -1,0 +1,27 @@
+{
+  "tray_icon": true,
+  "check_updates": true,
+  "pulse": {
+    "enabled": true,
+    "device_id": "",
+    "device_name": "",
+    "interval_minutes": 8,
+    "signal": "noise",
+    "noise_color": "pink",
+    "sine_hz": 40,
+    "wav_path": "",
+    "duration_ms": 2000,
+    "lead_in_ms": 1500,
+    "fade_in_ms": 250,
+    "fade_out_ms": 250,
+    "level_db": -40,
+    "skip_when_playing": true,
+    "pause_when_idle": false,
+    "idle_minutes": 30
+  },
+  "wheel": {
+    "enabled": true,
+    "mode": "keys",
+    "step_percent": 2
+  }
+}

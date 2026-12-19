@@ -1,0 +1,56 @@
+[package]
+name = "traytone"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Tiny Windows 11 tray tool: keeps a soundbar awake and adds mouse wheel volume to the taskbar"
+license = "MIT"
+repository = "https://github.com/Shrekmachine/traytone"
+readme = "README.md"
+publish = false
+
+[dependencies]
+lexopt = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Already part of `windows`; its `implement` macro needs the crate to be declared here.
+windows-core = "0.101"
+
+[dependencies.windows]
+version = "0.101"
+features = [
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Console",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Controls",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[build-dependencies]
+embed-resource = "3"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
