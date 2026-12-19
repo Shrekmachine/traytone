@@ -10,25 +10,27 @@ use windows::Win32::UI::Controls::Dialogs::{
     OPENFILENAMEW,
 };
 use windows::Win32::UI::Controls::{
-    BST_CHECKED, BST_UNCHECKED, CheckDlgButton, EM_SETLIMITTEXT, ICC_BAR_CLASSES,
+    BST_CHECKED, BST_UNCHECKED, CheckDlgButton, EM_SETLIMITTEXT, ICC_BAR_CLASSES, ICC_LINK_CLASS,
     ICC_STANDARD_CLASSES, ICC_UPDOWN_CLASS, INITCOMMONCONTROLSEX, InitCommonControlsEx,
-    IsDlgButtonChecked, TBM_SETPAGESIZE, TBM_SETPOS, TBM_SETRANGEMAX, TBM_SETRANGEMIN,
-    TBM_SETTICFREQ, UDACCEL, UDM_SETACCEL, UDM_SETRANGE32,
+    IsDlgButtonChecked, NM_CLICK, NM_RETURN, NMHDR, TBM_SETPAGESIZE, TBM_SETPOS, TBM_SETRANGEMAX,
+    TBM_SETRANGEMIN, TBM_SETTICFREQ, UDACCEL, UDM_SETACCEL, UDM_SETRANGE32,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::EnableWindow;
+use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CB_ADDSTRING, CB_GETCURSEL, CB_RESETCONTENT, CB_SETCURSEL, CBN_SELCHANGE, CreateDialogParamW,
     DestroyWindow, EN_CHANGE, GetDlgItem, GetDlgItemTextW, ICON_BIG, ICON_SMALL, IDCANCEL, IDOK,
     IsDialogMessageW, LoadIconW, MB_ICONWARNING, MSG, MessageBoxW, SW_HIDE, SW_SHOWNORMAL,
     SendDlgItemMessageW, SendMessageW, SetDlgItemTextW, SetForegroundWindow, ShowWindow, WM_CLOSE,
-    WM_COMMAND, WM_DESTROY, WM_HSCROLL, WM_INITDIALOG, WM_NEXTDLGCTL, WM_SETICON, WM_USER,
+    WM_COMMAND, WM_DESTROY, WM_HSCROLL, WM_INITDIALOG, WM_NEXTDLGCTL, WM_NOTIFY, WM_SETICON,
+    WM_USER,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 use crate::audio::{self, Report, devices};
 use crate::config::{self, Config, NoiseColor, Pulse, Range, Signal, Wheel, WheelMode};
 use crate::resource::*;
-use crate::{app, install, log};
+use crate::{app, install, log, update};
 
 const TBM_GETPOS: u32 = WM_USER;
 
@@ -134,7 +136,7 @@ pub fn open(initial: Initial) {
         }
         let classes = INITCOMMONCONTROLSEX {
             dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
-            dwICC: ICC_STANDARD_CLASSES | ICC_BAR_CLASSES | ICC_UPDOWN_CLASS,
+            dwICC: ICC_STANDARD_CLASSES | ICC_BAR_CLASSES | ICC_UPDOWN_CLASS | ICC_LINK_CLASS,
         };
         let _ = InitCommonControlsEx(&classes);
         let created = GetModuleHandleW(None).and_then(|module| {
@@ -221,6 +223,13 @@ unsafe extern "system" fn dialog_proc(
         WM_HSCROLL => {
             show_level(dialog);
             changed(dialog);
+        }
+        WM_NOTIFY => {
+            let header = unsafe { &*(lparam.0 as *const NMHDR) };
+            if header.idFrom == IDC_LINK as usize && matches!(header.code, NM_CLICK | NM_RETURN) {
+                let url = HSTRING::from(update::PROJECT);
+                unsafe { ShellExecuteW(Some(dialog), w!("open"), &url, None, None, SW_SHOWNORMAL) };
+            }
         }
         WM_CLOSE => close(dialog),
         WM_DESTROY => {

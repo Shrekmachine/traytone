@@ -32,6 +32,8 @@ const DOWNLOAD: &str = match option_env!("TRAYTONE_TEST_SERVER_DOWNLOAD") {
     Some(url) => url,
     None => "https://github.com/Shrekmachine/traytone/releases/download",
 };
+/// Where to find the manual, the source code and help.
+pub const PROJECT: &str = "https://github.com/Shrekmachine/traytone";
 pub const RELEASES: &str = "https://github.com/Shrekmachine/traytone/releases";
 
 const INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);

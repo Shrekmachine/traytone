@@ -4,6 +4,7 @@
 
 ### Added
 
+- Version 0.1.2: Link zu Infos, Hilfe und Quellcode auf GitHub in den Einstellungen.
 - Version 0.1.1: Einstellungen und Log zeigen, aus welchem Ordner TrayTone gerade läuft.
 - Erste Version 0.1.0.
 - Puls: hält ein fest gewähltes Wiedergabegerät wach, unabhängig vom Windows-Standardgerät. Signal als

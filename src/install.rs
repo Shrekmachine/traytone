@@ -196,7 +196,7 @@ fn register(target: &Path) -> Result<(), String> {
             w!("QuietUninstallString"),
             format!("\"{exe}\" uninstall --quiet"),
         ),
-        (w!("URLInfoAbout"), update::RELEASES.to_string()),
+        (w!("URLInfoAbout"), update::PROJECT.to_string()),
     ] {
         set_text(name, &value)?;
     }

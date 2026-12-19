@@ -33,7 +33,9 @@ Aufruf:
 Optionen:
   --config <Datei>   andere Konfigurationsdatei verwenden
   -h, --help         diese Hilfe
-  -V, --version      Version";
+  -V, --version      Version
+
+Mehr Infos: https://github.com/Shrekmachine/traytone";
 
 enum Command {
     Daemon,

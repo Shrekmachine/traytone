@@ -1,6 +1,6 @@
 [package]
 name = "traytone"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.88"
 description = "Tiny Windows 11 tray tool: keeps a soundbar awake and adds mouse wheel volume to the taskbar"
