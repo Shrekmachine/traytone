@@ -43,3 +43,4 @@
 #define IDC_UPDATE_STATUS    1039
 #define IDC_UPDATE           1040
 #define IDC_INSTALL          1041
+#define IDC_LOCATION         1042

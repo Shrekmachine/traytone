@@ -53,6 +53,16 @@ pub fn is_installed() -> bool {
     }
 }
 
+/// Tells the user where this process runs from.
+pub fn location() -> String {
+    let exe = std::env::current_exe().map_or_else(|e| e.to_string(), |p| p.display().to_string());
+    if is_installed() {
+        format!("Installiert, läuft aus: {exe}")
+    } else {
+        format!("Nicht installiert, läuft aus: {exe}")
+    }
+}
+
 fn same_path(a: &Path, b: &Path) -> bool {
     a.as_os_str().eq_ignore_ascii_case(b.as_os_str())
 }

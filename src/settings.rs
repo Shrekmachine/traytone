@@ -28,7 +28,7 @@ use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 use crate::audio::{self, Report, devices};
 use crate::config::{self, Config, NoiseColor, Pulse, Range, Signal, Wheel, WheelMode};
 use crate::resource::*;
-use crate::{app, log};
+use crate::{app, install, log};
 
 const TBM_GETPOS: u32 = WM_USER;
 
@@ -320,6 +320,7 @@ fn init(dialog: HWND, initial: &Initial) {
     set_checked(dialog, IDC_TRAY_ICON, initial.config.tray_icon);
     set_checked(dialog, IDC_CHECK_UPDATES, initial.config.check_updates);
     show_update(&initial.update);
+    set_text(dialog, IDC_LOCATION, &install::location());
     if initial.installed
         && let Ok(button) = unsafe { GetDlgItem(Some(dialog), IDC_INSTALL) }
     {

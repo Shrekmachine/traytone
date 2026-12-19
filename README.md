@@ -52,7 +52,8 @@ Die Installation kopiert die EXE nach `%LOCALAPPDATA%\Programs\TrayTone` und leg
 unter **Einstellungen → Apps → Installierte Apps** an. Dort entfernst du TrayTone auch wieder. Beim
 Deinstallieren entscheidest du, ob Einstellungen und Log gelöscht werden.
 
-Ohne Installation läuft TrayTone aus jedem Ordner. Schalte den Autostart neu ein, wenn du die EXE
+Ohne Installation läuft TrayTone aus jedem Ordner. Von wo es gerade läuft, steht unten in den
+Einstellungen. Schalte den Autostart neu ein, wenn du die EXE
 verschiebst, denn er merkt sich den Ort.
 
 **SmartScreen:** Die EXE ist nicht signiert. Windows zeigt deshalb beim ersten Start eventuell „Der

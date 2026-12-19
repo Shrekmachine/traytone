@@ -188,6 +188,7 @@ fn run_resident(config: Option<&Path>) -> Result<(), String> {
     };
     let config_path = config.map_or_else(config::default_path, Path::to_path_buf);
     log::info(format!("TrayTone {} gestartet", env!("CARGO_PKG_VERSION")));
+    log::info(install::location());
     let loaded = config::load(&config_path);
     loaded.warnings.iter().for_each(log::warn);
     if loaded.missing {
