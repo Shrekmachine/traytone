@@ -52,5 +52,5 @@ jobs:
           if ($env:TAG -ne "v$version") { throw "Tag $env:TAG does not match version $version" }
           $hash = (Get-FileHash traytone.exe -Algorithm SHA256).Hash.ToLower()
           "$hash  traytone.exe" | Set-Content traytone.exe.sha256 -Encoding ascii
-          gh release create $env:TAG traytone.exe traytone.exe.sha256 --title "TrayTone $version" --notes "Siehe [CHANGELOG](https://github.com/$env:GITHUB_REPOSITORY/blob/$env:TAG/CHANGELOG.md)."
+          gh release create $env:TAG traytone.exe traytone.exe.sha256 --title "TrayTone $version" --notes "See the [changelog](https://github.com/$env:GITHUB_REPOSITORY/blob/$env:TAG/CHANGELOG.md)."
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

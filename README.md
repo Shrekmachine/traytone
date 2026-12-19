@@ -1,65 +1,64 @@
 # TrayTone
 
-Kleines Tray-Programm für Windows 11 mit zwei Funktionen, die sich getrennt ein- und ausschalten lassen:
+A small tray program for Windows 11 with two features that can be switched on and off separately:
 
-- **Puls:** hält eine Soundbar wach, auch wenn ein Kopfhörer das Standardgerät ist.
-- **Mausrad:** ändert die Lautstärke, wenn der Mauszeiger über einer Taskleiste steht.
+- **Pulse:** keeps a soundbar awake, even if headphones are the default device.
+- **Mouse wheel:** changes the volume while the pointer is over a taskbar.
 
-Eine einzelne EXE von rund 0,5 MB, ohne Dienst und ohne Adminrechte. Eine Installation ist möglich, aber
-nicht nötig.
+A single EXE of about 0.5 MB, without a service and without admin rights. You can install it, but you do
+not have to.
 
-*TrayTone is a tiny Windows 11 tray tool that keeps a soundbar awake and adds mouse wheel volume control
-to the taskbar. The user interface is in German.*
+The user interface is in German. This page therefore gives the German labels, with a translation where it
+helps.
 
-## Funktionen
+## Features
 
-### Puls
+### Pulse
 
-Viele Soundbars gehen nach einigen Minuten ohne Signal in den Standby. TrayTone spielt deshalb
-regelmäßig ein leises Signal.
+Many soundbars go to standby after a few minutes without a signal. TrayTone prevents this by playing a
+quiet signal at regular intervals.
 
-- Es spielt immer direkt auf dem gewählten Gerät, nie auf dem Windows-Standardgerät.
-- Als Signal gibt es weißes, rosa und braunes Rauschen, einen Sinuston oder eine WAV-Datei.
-- Vor dem Signal läuft Stille, weil HDMI und eARC die Verbindung neu aushandeln und dabei den Anfang
-  verschlucken.
-- Der Puls setzt aus, solange auf dem Gerät schon Ton läuft. Auf Wunsch pausiert er auch, wenn länger
-  niemand Maus oder Tastatur benutzt.
-- Nach dem Aufwachen des PCs folgt sofort ein Puls.
-- Fehlt das Gerät, versucht TrayTone es mit wachsendem Abstand erneut. Hat Windows dem Gerät nach dem
-  Umstecken eine neue ID gegeben, findet TrayTone es über den Namen.
+- It always plays directly on the device you chose, never on the Windows default device.
+- The signal can be white, pink or brown noise, a sine tone or a WAV file.
+- Silence plays before the signal, because HDMI and eARC renegotiate the connection and swallow the
+  beginning.
+- The pulse is skipped while the device is already playing sound. If you like, it also pauses when nobody
+  has used the mouse or keyboard for a while.
+- A pulse follows right after the PC wakes up.
+- If the device is missing, TrayTone keeps trying at growing intervals. If Windows gave the device a new ID
+  after you plugged it in again, TrayTone finds it by name.
 
-### Mausrad
+### Mouse wheel
 
-Funktioniert über der Haupttaskleiste und über den Taskleisten weiterer Monitore. Die Taskleiste selbst
-bekommt das Scrollen nicht mit.
+Works over the main taskbar and over the taskbars of other monitors. The taskbar itself does not notice the
+scrolling.
 
-Es zählt immer die volle Breite und Höhe der Leiste. Zeigt ein Programm wie Start11 sie als einzelne
-Inseln an, reagiert das Mausrad also auch dazwischen. Vollbildprogramme sind ausgenommen.
+The full width and height of the bar always count. If a program such as Start11 shows the taskbar as
+separate islands, the wheel also works between them. Full-screen programs are excluded.
 
-| Modus | Verhalten |
+| Mode | Behaviour |
 |---|---|
-| Lautstärketasten (`keys`) | Zeigt die Lautstärkeanzeige von Windows, Schrittweite 2 % |
-| Direkt (`direct`) | Eigene Schrittweite, ohne Anzeige |
+| Lautstärketasten, "volume keys" (`keys`) | Shows the Windows volume display, changes by 2 % per step |
+| Direkt, "direct" (`direct`) | Step size of your choice, no display |
 
-## Download und Installation
+## Download and installation
 
-1. Lade die aktuelle `traytone.exe` unter [Releases](https://github.com/Shrekmachine/traytone/releases)
-   herunter und starte sie. Beim ersten Start öffnen sich die Einstellungen.
-2. Wähle das Gerät und prüfe es mit **Test-Puls**.
-3. Klicke unten links auf **TrayTone installieren…**. Danach kannst du den Download löschen.
+1. Download the latest `traytone.exe` from [Releases](https://github.com/Shrekmachine/traytone/releases)
+   and start it. The settings open on the first start.
+2. Choose the device under **Gerät** and check it with **Test-Puls** (test pulse).
+3. Click **TrayTone installieren…** (install TrayTone) at the bottom left. You can then delete the download.
 
-Die Installation kopiert die EXE nach `%LOCALAPPDATA%\Programs\TrayTone` und legt Einträge im Startmenü und
-unter **Einstellungen → Apps → Installierte Apps** an. Dort entfernst du TrayTone auch wieder. Beim
-Deinstallieren entscheidest du, ob Einstellungen und Log gelöscht werden.
+The installation copies the EXE to `%LOCALAPPDATA%\Programs\TrayTone` and adds entries to the start menu
+and to **Settings → Apps → Installed apps**. That is also where you remove TrayTone. When uninstalling, you
+decide whether to delete the settings and the log as well.
 
-Ohne Installation läuft TrayTone aus jedem Ordner. Von wo es gerade läuft, steht unten in den
-Einstellungen. Schalte den Autostart neu ein, wenn du die EXE
-verschiebst, denn er merkt sich den Ort.
+Without installation, TrayTone runs from any folder. The bottom of the settings shows where it is currently
+running from. If you move the EXE, switch on **TrayTone mit Windows starten** (start with Windows) again,
+because the entry remembers the location.
 
-**SmartScreen:** Die EXE ist nicht signiert. Windows zeigt deshalb beim ersten Start eventuell „Der
-Computer wurde durch Windows geschützt“. Mit **Weitere Informationen → Trotzdem ausführen** startet das
-Programm. Ob der Download unverändert ist, zeigt der Vergleich mit der Datei `traytone.exe.sha256` aus
-dem Release:
+**SmartScreen:** The EXE is not signed, so Windows may show "Windows protected your PC" on the first start.
+Choose **More info → Run anyway** to start the program. To check that the download is unchanged, compare it
+with the file `traytone.exe.sha256` from the release:
 
 ```powershell
 Get-FileHash .\traytone.exe
@@ -67,99 +66,97 @@ Get-FileHash .\traytone.exe
 
 ## Updates
 
-TrayTone fragt einmal am Tag bei GitHub nach, ob es eine neue Version gibt, und meldet sie. Geladen und
-installiert wird erst, wenn du zustimmst. Danach startet TrayTone neu, die Einstellungen bleiben erhalten.
+TrayTone asks GitHub once a day whether there is a new version and tells you about it. Nothing is downloaded
+or installed until you agree. TrayTone then restarts and keeps your settings.
 
-- Von Hand suchst du im Tray-Menü oder in den Einstellungen. Dort schaltest du die tägliche Suche auch ab.
-- Übertragen wird dabei nur die Versionsnummer von TrayTone. Wie bei jedem Abruf sieht GitHub die
-  IP-Adresse.
-- Ein Download wird nur verwendet, wenn seine Prüfsumme zur Datei `traytone.exe.sha256` aus dem Release
-  passt und er sich mit der erwarteten Version meldet.
+- To check manually, use the tray menu or the settings. The settings also let you switch off the daily
+  check (**Täglich nach Updates suchen**).
+- Only the version number of TrayTone is sent. As with any request, GitHub sees the IP address.
+- A download is only used if its checksum matches the file `traytone.exe.sha256` from the release and it
+  reports the expected version.
 
-## Bedienung
+## Usage
 
-Ein Rechtsklick auf das Tray-Symbol öffnet das Menü, ein Doppelklick die Einstellungen. Läuft TrayTone
-schon, öffnet auch ein weiterer Start der EXE die Einstellungen.
+Right-click the tray icon to open the menu, double-click it to open the settings. If TrayTone is already
+running, starting the EXE again also opens the settings.
 
-Das Symbol lässt sich in den Einstellungen ausblenden. An die Einstellungen kommst du dann, indem du die
-EXE noch einmal startest.
+You can hide the icon in the settings. To get back to the settings, start the EXE again.
 
-Ohne Installation entfernst du TrayTone so: Autostart in den Einstellungen abschalten, TrayTone beenden und
-die EXE sowie den Ordner `%APPDATA%\TrayTone` löschen.
+To remove TrayTone if you did not install it, switch off the start with Windows in the settings, quit
+TrayTone and delete the EXE and the folder `%APPDATA%\TrayTone`.
 
-### Kommandozeile
+### Command line
 
 ```text
-traytone                             im Infobereich starten
-traytone list                        Wiedergabegeräte mit ID, Name und Format anzeigen
-traytone pulse [--device <ID|Name>]  einen Puls abspielen
-traytone install                     für den aktuellen Benutzer installieren
-traytone uninstall [--quiet]         wieder entfernen, mit --quiet ohne Rückfrage
+traytone                             start in the notification area
+traytone list                        show playback devices with ID, name and format
+traytone pulse [--device <ID|name>]  play one pulse
+traytone install                     install for the current user
+traytone uninstall [--quiet]         remove again, with --quiet without asking
 ```
 
-Ohne `--device` nutzt `pulse` das Gerät aus der Config. Der Exitcode ist 0 bei Erfolg, 1 bei einem Fehler
-und 2 bei einem falschen Aufruf. Mit `--config <Datei>` verwendet TrayTone eine andere Config.
+Without `--device`, `pulse` uses the device from the config. The exit code is 0 on success, 1 on an error
+and 2 on wrong usage. With `--config <file>`, TrayTone uses another config.
 
 ## Config
 
-Die Einstellungen liegen in `%APPDATA%\TrayTone\config.json`. Normalerweise änderst du sie im Dialog. Wer
-die Datei von Hand bearbeitet, beendet TrayTone vorher, denn sie wird nur beim Start gelesen. Eine Vorlage
-ist [config.example.json](config.example.json).
+The settings are stored in `%APPDATA%\TrayTone\config.json`. You normally change them in the dialog. If you
+edit the file by hand, quit TrayTone first, because the file is only read at startup. Use
+[config.example.json](config.example.json) as a template.
 
-Fehlende Einträge bekommen den Standardwert, Zahlen außerhalb des Bereichs den nächsten erlaubten Wert.
-Ist die Datei kein gültiges JSON, gelten die Standardwerte. Die fehlerhafte Datei bleibt als
-`config.json.invalid` erhalten.
+Missing entries get the default value, numbers outside the range get the nearest allowed value. If the file
+is not valid JSON, the defaults apply. The broken file is kept as `config.json.invalid`.
 
-### Allgemein
+### General
 
-| Eintrag | Standard | Bedeutung |
+| Entry | Default | Meaning |
 |---|---|---|
-| `tray_icon` | `true` | Symbol im Infobereich anzeigen |
-| `check_updates` | `true` | Einmal am Tag nach Updates suchen |
+| `tray_icon` | `true` | Show the icon in the notification area |
+| `check_updates` | `true` | Check for updates once a day |
 
 ### `pulse`
 
-| Eintrag | Standard | Bedeutung |
+| Entry | Default | Meaning |
 |---|---|---|
-| `enabled` | `true` | Puls an oder aus |
-| `device_id` | `""` | Geräte-ID aus `traytone list` |
-| `device_name` | `""` | Gerätename, falls die ID nicht mehr passt |
-| `interval_minutes` | `8` | Abstand der Pulse in Minuten, 1 bis 240 |
-| `signal` | `"noise"` | `noise`, `sine` oder `wav` |
-| `noise_color` | `"pink"` | `white`, `pink` oder `brown` |
-| `sine_hz` | `40` | Frequenz des Sinustons in Hz, 10 bis 20000 |
-| `wav_path` | `""` | WAV-Datei (PCM oder 32-Bit-Float, bis 32 MB), wird ganz abgespielt |
-| `duration_ms` | `2000` | Dauer von Rauschen oder Sinuston, 100 bis 30000 |
-| `lead_in_ms` | `1500` | Stille vor dem Signal, 0 bis 10000 |
-| `fade_in_ms` | `250` | Einblenden, 0 bis 10000 |
-| `fade_out_ms` | `250` | Ausblenden, 0 bis 10000 |
-| `level_db` | `-40` | Spitzenpegel in dBFS, -90 bis 0 |
-| `skip_when_playing` | `true` | Aussetzen, wenn auf dem Gerät schon Ton läuft |
-| `pause_when_idle` | `false` | Pausieren, wenn niemand Maus oder Tastatur benutzt |
-| `idle_minutes` | `30` | Minuten ohne Eingabe bis zur Pause, 1 bis 1440 |
+| `enabled` | `true` | Pulse on or off |
+| `device_id` | `""` | Device ID from `traytone list` |
+| `device_name` | `""` | Device name, used if the ID no longer matches |
+| `interval_minutes` | `8` | Minutes between pulses, 1 to 240 |
+| `signal` | `"noise"` | `noise`, `sine` or `wav` |
+| `noise_color` | `"pink"` | `white`, `pink` or `brown` |
+| `sine_hz` | `40` | Frequency of the sine tone in Hz, 10 to 20000 |
+| `wav_path` | `""` | WAV file (PCM or 32-bit float, up to 32 MB), always played in full |
+| `duration_ms` | `2000` | Duration of the noise or sine tone, 100 to 30000 |
+| `lead_in_ms` | `1500` | Silence before the signal, 0 to 10000 |
+| `fade_in_ms` | `250` | Fade-in, 0 to 10000 |
+| `fade_out_ms` | `250` | Fade-out, 0 to 10000 |
+| `level_db` | `-40` | Peak level in dBFS, -90 to 0 |
+| `skip_when_playing` | `true` | Skip the pulse if the device is already playing sound |
+| `pause_when_idle` | `false` | Pause when nobody uses the mouse or keyboard |
+| `idle_minutes` | `30` | Minutes without input before pausing, 1 to 1440 |
 
 ### `wheel`
 
-| Eintrag | Standard | Bedeutung |
+| Entry | Default | Meaning |
 |---|---|---|
-| `enabled` | `true` | Mausrad an oder aus |
-| `mode` | `"keys"` | `keys` oder `direct` |
-| `step_percent` | `2` | Schrittweite in Prozent für `direct`, 1 bis 25 |
+| `enabled` | `true` | Mouse wheel on or off |
+| `mode` | `"keys"` | `keys` or `direct` |
+| `step_percent` | `2` | Step size in percent for `direct`, 1 to 25 |
 
-## Fehlersuche
+## Troubleshooting
 
-- **Was ist passiert?** Das Log `%APPDATA%\TrayTone\traytone.log` nennt jeden Puls und jeden Fehler. Es
-  wird auf zwei Dateien mit je 512 KB begrenzt.
-- **Die Soundbar geht trotzdem aus:** Pegel oder Dauer erhöhen und das Intervall verkürzen. Der Pegel
-  wirkt zusätzlich zur Windows-Lautstärke des Geräts. Ist das Gerät stummgeschaltet, kommt kein Signal an.
-- **Das Mausrad reagiert nicht:** Solange ein Programm mit Adminrechten im Vordergrund ist, gibt Windows
-  Eingaben nicht an TrayTone weiter.
-- **Beim Start blitzt ein Konsolenfenster auf:** Das passiert nur vor Windows 11 24H2.
+- **What happened?** The log `%APPDATA%\TrayTone\traytone.log` lists every pulse and every error, in German.
+  It is limited to two files of 512 KB each.
+- **The soundbar still turns off:** Increase the level or duration and shorten the interval. The level
+  applies on top of the Windows volume of the device. If the device is muted, no signal arrives.
+- **The mouse wheel does not respond:** While a program with admin rights is in the foreground, Windows does
+  not pass input on to TrayTone.
+- **A console window flashes at startup:** This only happens before Windows 11 24H2.
 
 ## Build
 
-Nötig sind [Rust](https://rustup.rs) (ab 1.88) sowie die Visual Studio Build Tools mit C++-Compiler und
-Windows-SDK.
+You need [Rust](https://rustup.rs) (1.88 or later) and the Visual Studio Build Tools with the C++ compiler
+and the Windows SDK.
 
 ```powershell
 cargo build --release
@@ -169,15 +166,15 @@ cargo build --release
 cargo test
 ```
 
-Zwei weitere Tests brauchen einen echten Desktop. Einer prüft die sichtbaren Taskleisten, der andere spielt
-einen Puls und prüft, dass er nur auf dem angegebenen Gerät ankommt:
+Two more tests need a real desktop. One checks the visible taskbars, the other plays a pulse and checks that
+it only arrives at the given device:
 
 ```powershell
-$env:TRAYTONE_TEST_DEVICE = "<ID oder Name>"; cargo test -- --ignored --nocapture
+$env:TRAYTONE_TEST_DEVICE = "<ID or name>"; cargo test -- --ignored --nocapture
 ```
 
-Ein Release entsteht durch einen Tag `v<Version>`, der zur Version in `Cargo.toml` passt.
+To create a release, push a tag `v<version>` that matches the version in `Cargo.toml`.
 
-## Lizenz
+## License
 
 [MIT](LICENSE)
